@@ -1,6 +1,15 @@
 (() => {
   'use strict';
 
+  // 背景の色：開くたびにブラウン系（ベージュ〜茶色〜テラコッタ）からランダムに選ぶ
+  (function randomBrownBackground() {
+    const rand = (min, max) => min + Math.random() * (max - min);
+    const root = document.documentElement.style;
+    root.setProperty('--h1', rand(18, 38).toFixed(0));        // 色相：赤みの茶〜黄みの茶
+    root.setProperty('--s1', `${rand(25, 45).toFixed(0)}%`); // 彩度：おちついた色
+    root.setProperty('--l1', `${rand(45, 75).toFixed(0)}%`); // 明るさ：茶色〜ベージュ
+  })();
+
   const STORAGE_KEY = 'todo-list.v1';
   const TAB_KEY = 'todo-list.tab';
   const CAL_MODE_KEY = 'todo-list.calmode';

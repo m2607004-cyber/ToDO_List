@@ -40,6 +40,14 @@ body {
   color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
   line-height: 1.5;
+  min-height: 100vh;
+}
+
+/* 背景：ブラウン系の単色。色（--h1 色相 / --s1 彩度 / --l1 明るさ）は app.js が開くたびにランダムで決める */
+:root { --h1: 28; --s1: 35%; --l1: 60%; }
+body { background: hsl(var(--h1) var(--s1) var(--l1)); }
+@media (prefers-color-scheme: dark) {
+  body { background: hsl(var(--h1) var(--s1) 14%); }
 }
 
 .app {
@@ -48,7 +56,14 @@ body {
   padding: 24px;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 16px;
+  box-shadow: 0 10px 40px hsl(var(--h1) 40% 20% / 0.25), 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+h1 { color: hsl(var(--h1) 45% 30%); }
+@media (prefers-color-scheme: dark) {
+  .app { box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45); }
+  h1 { color: hsl(var(--h1) 50% 72%); }
 }
 
 @media (max-width: 800px) {
