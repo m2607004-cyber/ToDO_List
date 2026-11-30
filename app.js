@@ -860,12 +860,6 @@
   $('day-today').addEventListener('click', () => openDay(todayKey()));
   $('prev-day').addEventListener('click', () => openDay(addDays(dayDate, -1)));
   $('next-day').addEventListener('click', () => openDay(addDays(dayDate, 1)));
-  $('show-in-list').addEventListener('click', () => {
-    listDate = dayDate;
-    dueInput.value = dayDate;
-    renderList();
-    showTab('tasks');
-  });
 
   // ---------- カレンダーアプリへの書き出し（.ics） ----------
 
