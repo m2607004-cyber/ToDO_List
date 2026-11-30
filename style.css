@@ -616,6 +616,37 @@ button {
 
 .empty { color: var(--muted); text-align: center; margin: 24px 0; }
 
+/* ---------- メモ ---------- */
+
+.memo-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.memo-count { color: var(--muted); font-size: 0.9rem; }
+.memo-add { background: var(--accent); border-color: var(--accent); color: #fff; padding: 8px 14px; }
+.memo-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.memo {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 8px 10px 6px;
+}
+.memo textarea {
+  display: block;
+  width: 100%;
+  min-height: 4.5em;
+  resize: none;
+  overflow: hidden;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  line-height: 1.6;
+  padding: 2px;
+}
+.memo textarea:focus { outline: none; }
+.memo:focus-within { border-color: var(--accent); }
+.memo-foot { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 0.8rem; }
+.memo-delete { border: none; background: none; padding: 2px 6px; color: var(--muted); font-size: 0.8rem; }
+.memo-delete:hover { color: var(--danger); }
+
 .footer {
   display: flex;
   justify-content: space-between;

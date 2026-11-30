@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ToDo リスト</title>
-  <link rel="stylesheet" href="style.css?v=20261130l">
+  <link rel="stylesheet" href="style.css?v=20261130n">
 </head>
 <body>
   <main class="app">
@@ -14,6 +14,7 @@
       <button type="button" role="tab" id="tab-tasks" data-tab="tasks" aria-controls="panel-tasks">タスク</button>
       <button type="button" role="tab" id="tab-day" data-tab="day" aria-controls="panel-day">スケジュール</button>
       <button type="button" role="tab" id="tab-calendar" data-tab="calendar" aria-controls="panel-calendar">カレンダー</button>
+      <button type="button" role="tab" id="tab-memo" data-tab="memo" aria-controls="panel-memo">メモ</button>
     </nav>
 
     <!-- カレンダー（月表示） -->
@@ -134,9 +135,25 @@
         <button type="button" id="clear-completed">完了済みを削除</button>
       </footer>
     </section>
+
+    <!-- メモ -->
+    <section class="memos" id="panel-memo" role="tabpanel" aria-labelledby="tab-memo">
+      <div class="cal-header">
+        <button type="button" id="prev-memo-day" class="icon-btn" aria-label="前の日">‹</button>
+        <h2 id="memo-title" aria-live="polite"></h2>
+        <button type="button" id="next-memo-day" class="icon-btn" aria-label="次の日">›</button>
+        <button type="button" id="memo-today" class="push-right">今日</button>
+      </div>
+      <div class="memo-header">
+        <span id="memo-count" class="memo-count"></span>
+        <button type="button" id="memo-add" class="memo-add">+ 新しいメモ</button>
+      </div>
+      <ul id="memo-list" class="memo-list"></ul>
+      <p id="memo-empty" class="empty" hidden>メモはありません</p>
+    </section>
   </main>
 
-  <script src="holidays.js?v=20261130l"></script>
-  <script src="app.js?v=20261130l"></script>
+  <script src="holidays.js?v=20261130n"></script>
+  <script src="app.js?v=20261130n"></script>
 </body>
 </html>

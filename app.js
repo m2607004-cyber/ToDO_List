@@ -927,6 +927,133 @@
     });
   });
 
+  // ---------- メモ ----------
+
+  const MEMO_KEY = 'todo-list.memos';
+  const memoList = $('memo-list');
+  const memoEmpty = $('memo-empty');
+  const memoCount = $('memo-count');
+
+  let memos = (() => {
+    try {
+      const data = JSON.parse(localStorage.getItem(MEMO_KEY));
+      // 日付のないメモは最後に書いた日のメモにする
+      return Array.isArray(data) ? data.map(m => ({ date: toKey(new Date(m.updated)), ...m })) : [];
+    } catch { return []; }
+  })();
+
+  let memoDate = todayKey(); // 表示中のメモの日付
+  const memoTitle = $('memo-title');
+
+  function saveMemos() {
+    try { localStorage.setItem(MEMO_KEY, JSON.stringify(memos)); } catch { /* 無視 */ }
+  }
+
+  function formatUpdated(ts) {
+    const d = new Date(ts);
+    const time = `${d.getHours()}:${pad2(d.getMinutes())}`;
+    if (toKey(d) === todayKey()) return `今日 ${time}`;
+    const md = `${d.getMonth() + 1}月${d.getDate()}日`;
+    return (d.getFullYear() === new Date().getFullYear() ? md : `${d.getFullYear()}年${md}`) + ` ${time}`;
+  }
+
+  // 入力に合わせて高さを伸ばす
+  function autoGrow(ta) {
+    ta.style.height = 'auto';
+    ta.style.height = `${ta.scrollHeight + 2}px`;
+  }
+
+  function renderMemos() {
+    memoTitle.textContent = formatDate(memoDate, true);
+    memoTitle.classList.toggle('is-today', memoDate === todayKey());
+    const holiday = holidayName(memoDate);
+    if (holiday) {
+      const badge = document.createElement('span');
+      badge.className = 'holiday-badge';
+      badge.textContent = holiday;
+      memoTitle.appendChild(badge);
+    }
+
+    memoList.textContent = '';
+    const dayMemos = memos.filter(m => m.date === memoDate).sort((a, b) => b.updated - a.updated);
+    for (const memo of dayMemos) memoList.appendChild(renderMemo(memo));
+    memoEmpty.hidden = dayMemos.length > 0;
+    memoCount.textContent = dayMemos.length ? `${dayMemos.length} 件` : '';
+    requestAnimationFrame(() => memoList.querySelectorAll('textarea').forEach(autoGrow));
+  }
+
+  function renderMemo(memo) {
+    const li = document.createElement('li');
+    li.className = 'memo';
+
+    const ta = document.createElement('textarea');
+    ta.value = memo.text;
+    ta.rows = 3;
+    ta.placeholder = 'メモを入力';
+    ta.setAttribute('aria-label', 'メモ');
+
+    const foot = document.createElement('div');
+    foot.className = 'memo-foot';
+    const stamp = document.createElement('span');
+    stamp.textContent = formatUpdated(memo.updated);
+
+    ta.addEventListener('input', () => {
+      memo.text = ta.value;
+      memo.updated = Date.now();
+      stamp.textContent = formatUpdated(memo.updated);
+      autoGrow(ta);
+      saveMemos();
+    });
+    // 空のまま離れたメモは消す
+    ta.addEventListener('blur', () => {
+      if (!memo.text.trim()) {
+        memos = memos.filter(m => m.id !== memo.id);
+        saveMemos();
+        renderMemos();
+      }
+    });
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'memo-delete';
+    del.textContent = '削除';
+    del.addEventListener('mousedown', (e) => e.preventDefault()); // 先に blur させない
+    del.addEventListener('click', () => {
+      if (memo.text.trim() && !confirm('このメモを削除しますか？')) return;
+      memos = memos.filter(m => m.id !== memo.id);
+      saveMemos();
+      renderMemos();
+    });
+
+    foot.append(stamp, del);
+    li.append(ta, foot);
+    return li;
+  }
+
+  // 日付の切り替え（空のメモは先に片付ける）
+  function setMemoDate(key) {
+    memos = memos.filter(m => m.text.trim());
+    saveMemos();
+    memoDate = key;
+    renderMemos();
+  }
+  $('prev-memo-day').addEventListener('click', () => setMemoDate(addDays(memoDate, -1)));
+  $('next-memo-day').addEventListener('click', () => setMemoDate(addDays(memoDate, 1)));
+  $('memo-today').addEventListener('click', () => setMemoDate(todayKey()));
+
+  $('memo-add').addEventListener('click', () => {
+    // 空のメモがすでにあればそれを使う
+    let memo = memos.find(m => m.date === memoDate && !m.text.trim());
+    if (!memo) {
+      memo = { id: newId(), date: memoDate, text: '', updated: Date.now() };
+      memos.push(memo);
+    }
+    memo.updated = Date.now();
+    renderMemos();
+    const ta = memoList.querySelector('textarea');
+    if (ta) ta.focus();
+  });
+
   // ---------- 操作 ----------
 
   form.addEventListener('submit', (e) => {
@@ -1161,8 +1288,9 @@
   let initialTab = 'tasks';
   try {
     const saved = localStorage.getItem(TAB_KEY);
-    if (['tasks', 'day', 'calendar'].includes(saved)) initialTab = saved;
+    if (['tasks', 'day', 'calendar', 'memo'].includes(saved)) initialTab = saved;
   } catch { /* 無視 */ }
   render();
+  renderMemos();
   showTab(initialTab);
 })();
