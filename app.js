@@ -1235,7 +1235,7 @@
       return Array.isArray(data) ? data : [];
     } catch { return []; }
   })();
-  // 表示中のタブ（'' は「一般」）
+  // 表示中のタブ（'' は「メモ」）
   let memoCat = (() => {
     try {
       const saved = localStorage.getItem(MEMO_CUR_KEY) || '';
@@ -1243,7 +1243,7 @@
     } catch { return ''; }
   })();
 
-  // 消えたタブのメモは「一般」に入れる
+  // 消えたタブのメモは「メモ」に入れる
   function catOf(m) {
     return m.cat && memoCats.some(c => c.id === m.cat) ? m.cat : '';
   }
@@ -1257,7 +1257,7 @@
 
   function renderMemoCats() {
     memoCatList.textContent = '';
-    const tabs = [{ id: '', name: '一般' }, ...memoCats];
+    const tabs = [{ id: '', name: 'メモ' }, ...memoCats];
     for (const c of tabs) {
       const n = memos.filter(m => m.date === memoDate && catOf(m) === c.id && !isEmptyMemo(m)).length;
       const b = document.createElement('button');
@@ -1314,13 +1314,13 @@
     renderMemos();
   });
 
-  // 削除ボタン：タブを消す（中のメモは「一般」に移す）
+  // 削除ボタン：タブを消す（中のメモは「メモ」に移す）
   memoCatDel.addEventListener('click', () => {
     const cat = memoCats.find(c => c.id === memoCat);
     if (!cat) return;
     const count = memos.filter(m => m.cat === cat.id && !isEmptyMemo(m)).length;
     const msg = count
-      ? `タブ「${cat.name}」を削除しますか？\n中のメモ ${count} 件は「一般」に移ります。`
+      ? `タブ「${cat.name}」を削除しますか？\n中のメモ ${count} 件は「メモ」に移ります。`
       : `タブ「${cat.name}」を削除しますか？`;
     if (!confirm(msg)) return;
     for (const m of memos) if (m.cat === cat.id) delete m.cat;
