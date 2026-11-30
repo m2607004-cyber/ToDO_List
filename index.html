@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ToDo リスト</title>
-  <link rel="stylesheet" href="style.css?v=20261130e">
+  <link rel="stylesheet" href="style.css?v=20261130g">
 </head>
 <body>
   <main class="app">
@@ -29,6 +29,14 @@
         </div>
       </div>
 
+      <!-- イベント（誕生日・遠足など 1 日を通しての予定） -->
+      <form id="allday-form" class="todo-form allday-form" autocomplete="off">
+        <input id="allday-text" type="text" placeholder="イベントを入力（誕生日・遠足など）" maxlength="200" aria-label="新しいイベント" required>
+        <input id="allday-date" type="date" aria-label="日付" required>
+        <label class="repeat-label"><input id="allday-yearly" type="checkbox"> 毎年</label>
+        <button type="submit">追加</button>
+      </form>
+
       <!-- 月ごと -->
       <div id="month-view">
         <div class="cal-grid cal-weekdays" aria-hidden="true">
@@ -39,6 +47,13 @@
 
       <!-- 1年 -->
       <div id="year-view" class="year-grid" hidden></div>
+
+      <!-- イベント一覧 -->
+      <div class="event-list-wrap">
+        <h3 id="event-list-title" class="event-list-title">イベント</h3>
+        <ul id="event-list" class="event-list"></ul>
+        <p id="event-empty" class="event-empty">イベントはありません</p>
+      </div>
     </section>
 
     <!-- 1日のスケジュール（時間ごとの予定） -->
@@ -63,7 +78,7 @@
       </form>
 
       <div id="allday" class="allday" hidden>
-        <span class="allday-label">時間指定なし</span>
+        <span class="allday-label">終日</span>
         <ul id="allday-list" class="allday-list"></ul>
       </div>
 
@@ -103,7 +118,7 @@
     </section>
   </main>
 
-  <script src="holidays.js?v=20261130e"></script>
-  <script src="app.js?v=20261130e"></script>
+  <script src="holidays.js?v=20261130g"></script>
+  <script src="app.js?v=20261130g"></script>
 </body>
 </html>

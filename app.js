@@ -33,6 +33,13 @@
   const nextBtn = $('next-month');
   const todayBtn = $('today-btn');
   const modeBtns = document.querySelectorAll('[data-cal-mode]');
+  const alldayForm = $('allday-form');
+  const alldayText = $('allday-text');
+  const alldayDate = $('allday-date');
+  const alldayYearly = $('allday-yearly');
+  const eventListTitle = $('event-list-title');
+  const eventList = $('event-list');
+  const eventEmpty = $('event-empty');
 
   // スケジュールタブ（1日の時間ごとの予定）
   const dayPanel = $('panel-day');
@@ -59,6 +66,7 @@
   try { if (localStorage.getItem(CAL_MODE_KEY) === 'year') calMode = 'year'; } catch { /* 無視 */ }
 
   dueInput.value = toKey(now);
+  alldayDate.value = toKey(now);
 
   // ---------- 日付・時刻ユーティリティ ----------
 
@@ -155,29 +163,49 @@
 
   const isTask = (t) => t.kind === 'task';
   const isEvent = (t) => t.kind === 'event';
+  const isAllday = (t) => t.kind === 'allday'; // カレンダータブのイベント（誕生日・遠足など）
   const isDone = (t) => isTask(t) && t.completed; // 完了はタスクだけ
 
-  // カレンダー用：その日の「未完了タスク数」「予定数」
-  function dayStats(items) {
-    const openTasks = items.filter(t => isTask(t) && !t.completed).length;
-    const events = items.filter(isEvent).length;
-    return { openTasks, events, active: openTasks + events };
+  // その日に当たるイベント（「毎年」のくり返しを含む）
+  function alldayOn(key) {
+    return todos.filter(t => isAllday(t) && t.due && (
+      t.due === key ||
+      (t.repeat === 'yearly' && t.due.slice(5) === key.slice(5) && t.due <= key)));
   }
 
-  // カレンダーのマス内の並び：予定（時刻順）→ 未完了タスク → 完了タスク
+  // カレンダー用：その日の「未完了タスク数」「イベント数」
+  function dayStats(items) {
+    const openTasks = items.filter(t => isTask(t) && !t.completed).length;
+    const alldays = items.filter(isAllday).length;
+    return { openTasks, alldays, active: openTasks + alldays };
+  }
+
+  // カレンダーのマス内の並び：イベント → 未完了タスク → 完了タスク
   function byCalendarOrder(a, b) {
-    return (isTask(a) - isTask(b)) || (isDone(a) - isDone(b)) || byDueAndTime(a, b);
+    return (isAllday(b) - isAllday(a)) || (isDone(a) - isDone(b)) || byDueAndTime(a, b);
   }
 
   function calendarLabel(t) {
     if (isTask(t)) return (t.completed ? '✓ ' : '☐ ') + t.text;
-    return (t.start ? formatTime(t.start) + ' ' : '') + t.text;
+    return t.text;
+  }
+
+  // カレンダーのマスに出すもの：その日のイベント＋期日のタスク
+  function itemsOn(key, byDate) {
+    return [...alldayOn(key), ...(byDate.get(key) || [])];
   }
 
   function removeTodo(id) {
     todos = todos.filter(t => t.id !== id);
     save();
     render();
+  }
+
+  // 「毎年」のイベントは全部の年から消えるので確認する
+  function removeWithConfirm(t) {
+    if (isAllday(t) && t.repeat === 'yearly' &&
+        !confirm(`「${t.text}」は毎年のイベントです。すべての年から削除しますか？`)) return;
+    removeTodo(t.id);
   }
 
   function setCompleted(todo, completed) {
@@ -209,10 +237,11 @@
 
   // ----- カレンダー（月ごと / 1年） -----
 
+  // カレンダーにはタスクだけを表示する（スケジュールの予定は出さない）
   function groupByDate() {
     const byDate = new Map();
     for (const t of todos) {
-      if (!t.due) continue;
+      if (!isTask(t) || !t.due) continue;
       if (!byDate.has(t.due)) byDate.set(t.due, []);
       byDate.get(t.due).push(t);
     }
@@ -228,6 +257,62 @@
     nextBtn.setAttribute('aria-label', isYear ? '次の年' : '次の月');
     todayBtn.textContent = isYear ? '今年' : '今月';
     if (isYear) renderYear(); else renderMonth();
+    renderEventList();
+  }
+
+  // 表示中の月（1年表示なら年）のイベント一覧
+  function renderEventList() {
+    const isYear = calMode === 'year';
+    eventListTitle.textContent = isYear ? `${viewYear}年のイベント` : `${viewMonth + 1}月のイベント`;
+    const ym = `${viewYear}-${pad2(viewMonth + 1)}`;
+    const inPeriod = (key) => isYear ? key.startsWith(`${viewYear}-`) : key.startsWith(ym);
+
+    const rows = [];
+    for (const t of todos.filter(isAllday)) {
+      if (t.repeat === 'yearly') {
+        const key = `${viewYear}-${t.due.slice(5)}`;
+        if (key >= t.due && inPeriod(key)) rows.push({ key, t });
+      } else if (inPeriod(t.due)) {
+        rows.push({ key: t.due, t });
+      }
+    }
+    rows.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+
+    eventList.textContent = '';
+    for (const { key, t } of rows) {
+      const li = document.createElement('li');
+      li.className = 'event-row';
+
+      const date = document.createElement('button');
+      date.type = 'button';
+      date.className = 'event-date';
+      date.textContent = formatDate(key);
+      date.setAttribute('aria-label', `${formatDate(key)}のスケジュールを開く`);
+      date.addEventListener('click', () => openDay(key));
+
+      const text = document.createElement('span');
+      text.className = 'event-text';
+      text.textContent = t.text;
+
+      li.append(date, text);
+      if (t.repeat === 'yearly') {
+        const tag = document.createElement('span');
+        tag.className = 'event-tag';
+        tag.textContent = '毎年';
+        li.appendChild(tag);
+      }
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'delete';
+      del.textContent = '×';
+      del.setAttribute('aria-label', `「${t.text}」を削除`);
+      del.addEventListener('click', () => removeWithConfirm(t));
+      li.appendChild(del);
+
+      eventList.appendChild(li);
+    }
+    eventEmpty.hidden = rows.length > 0;
   }
 
   function renderYear() {
@@ -270,8 +355,8 @@
       for (let d = 1; d <= daysInMonth; d++) {
         const date = new Date(viewYear, m, d);
         const key = toKey(date);
-        const dayTodos = byDate.get(key) || [];
-        const { openTasks, active } = dayStats(dayTodos);
+        const dayTodos = itemsOn(key, byDate);
+        const { openTasks, alldays, active } = dayStats(dayTodos);
 
         const cell = document.createElement('button');
         cell.type = 'button';
@@ -282,11 +367,12 @@
         if (key === today) cell.classList.add('today');
         if (openTasks > 0 && key < today) cell.classList.add('overdue');
         else if (active > 0) cell.classList.add('has-tasks');
+        if (alldays > 0) cell.classList.add('has-allday');
         else if (dayTodos.length) cell.classList.add('done-only');
         const holiday = holidayName(key);
         if (holiday) cell.classList.add('holiday');
 
-        const label = `${m + 1}月${d}日` + (holiday ? `（${holiday}）` : '') + (dayTodos.length ? `、予定${dayTodos.length}件` : '');
+        const label = `${m + 1}月${d}日` + (holiday ? `（${holiday}）` : '') + (dayTodos.length ? `、${dayTodos.length}件` : '');
         cell.setAttribute('aria-label', label);
         cell.title = dayTodos.length
           ? `${label}\n` + [...dayTodos].sort(byCalendarOrder).map(calendarLabel).join('\n')
@@ -313,8 +399,8 @@
     for (let i = 0; i < cells; i++) {
       const date = new Date(viewYear, viewMonth, 1 - firstWeekday + i);
       const key = toKey(date);
-      const dayTodos = byDate.get(key) || [];
-      const { openTasks, events, active } = dayStats(dayTodos);
+      const dayTodos = itemsOn(key, byDate);
+      const { openTasks, alldays, active } = dayStats(dayTodos);
 
       const cell = document.createElement('button');
       cell.type = 'button';
@@ -328,7 +414,7 @@
       if (holiday) cell.classList.add('holiday');
       cell.setAttribute('aria-label',
         formatDate(key) + (holiday ? ` ${holiday}` : '') +
-        `、予定${events}件、未完了タスク${openTasks}件。押すと時間ごとの予定を表示`);
+        `、イベント${alldays}件、未完了タスク${openTasks}件。押すとその日のスケジュールを表示`);
 
       const head = document.createElement('span');
       head.className = 'cal-head';
@@ -350,7 +436,7 @@
         titles.className = 'cal-titles';
         for (const t of sorted.slice(0, MAX_TITLES_IN_CELL)) {
           const s = document.createElement('span');
-          s.className = 'cal-task' + (isTask(t) ? ' is-todo' : '') + (isDone(t) ? ' done' : '');
+          s.className = 'cal-task' + (isTask(t) ? ' is-todo' : ' is-allday') + (isDone(t) ? ' done' : '');
           s.textContent = calendarLabel(t);
           titles.appendChild(s);
         }
@@ -391,7 +477,7 @@
     const dayTodos = todos.filter(t => isEvent(t) && t.due === dayDate);
 
     // 時間指定なし
-    const untimed = dayTodos.filter(t => !t.start);
+    const untimed = [...alldayOn(dayDate), ...dayTodos.filter(t => !t.start)];
     alldayList.textContent = '';
     for (const t of untimed) alldayList.appendChild(renderAlldayItem(t));
     allday.hidden = untimed.length === 0;
@@ -507,7 +593,7 @@
 
   function renderAlldayItem(todo) {
     const li = document.createElement('li');
-    li.className = 'allday-item';
+    li.className = 'allday-item' + (isAllday(todo) ? ' is-allday' : '');
 
     const text = document.createElement('span');
     text.className = 'text';
@@ -518,7 +604,7 @@
     del.className = 'delete';
     del.textContent = '×';
     del.setAttribute('aria-label', `「${todo.text}」を削除`);
-    del.addEventListener('click', () => removeTodo(todo.id));
+    del.addEventListener('click', () => removeWithConfirm(todo));
 
     li.append(text, del);
     return li;
@@ -709,6 +795,25 @@
     dayEnd.value = '';
   });
 
+  alldayForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const value = alldayText.value.trim();
+    if (!value || !alldayDate.value) return;
+    todos.push({
+      id: newId(), kind: 'allday', text: value, completed: false,
+      due: alldayDate.value, start: '', end: '',
+      repeat: alldayYearly.checked ? 'yearly' : '',
+    });
+    save();
+    alldayText.value = '';
+    alldayYearly.checked = false;
+    // 追加した日が見えるように表示を移動
+    const d = fromKey(alldayDate.value);
+    viewYear = d.getFullYear();
+    viewMonth = d.getMonth();
+    render();
+  });
+
   filterBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       filter = btn.dataset.filter;
@@ -807,7 +912,7 @@
       'METHOD:PUBLISH',
     ];
     for (const t of items) {
-      lines.push('BEGIN:VEVENT', `UID:${t.id}@todo-list`, `DTSTAMP:${stamp}`);
+      lines.push('BEGIN:VEVENT', `UID:${t.id}-${dateKey.replace(/-/g, '')}@todo-list`, `DTSTAMP:${stamp}`);
       if (t.start) {
         const { start, end } = eventRange(t);
         lines.push(`DTSTART:${icsDateTime(dateKey, start)}`, `DTEND:${icsDateTime(dateKey, end)}`);
@@ -823,7 +928,7 @@
   }
 
   function exportDay() {
-    const items = todos.filter(t => isEvent(t) && t.due === dayDate).sort(byDueAndTime);
+    const items = [...alldayOn(dayDate), ...todos.filter(t => isEvent(t) && t.due === dayDate).sort(byDueAndTime)];
     if (!items.length) {
       alert('この日の予定はありません。');
       return;

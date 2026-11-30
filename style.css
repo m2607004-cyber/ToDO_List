@@ -9,6 +9,9 @@
   --danger: #dc2626;
   --sun: #dc2626;
   --sat: #2563eb;
+  --event: #d97706;
+  --event-soft: #fdf0d5;
+  --event-text: #92400e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -23,6 +26,9 @@
     --danger: #f87171;
     --sun: #f87171;
     --sat: #6ea2ff;
+    --event: #f5a524;
+    --event-soft: #3a2c10;
+    --event-text: #fcd34d;
   }
 }
 
@@ -169,6 +175,7 @@ button {
 .mini-day.sun { color: var(--sun); }
 .mini-day.sat { color: var(--sat); }
 .mini-day.holiday { color: var(--sun); }
+.mini-day.has-allday { box-shadow: inset 0 0 0 2px var(--event); }
 .mini-day.has-tasks { background: var(--accent-soft); font-weight: 700; }
 .mini-day.overdue { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); font-weight: 700; }
 .mini-day.done-only::after {
@@ -250,6 +257,7 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.cal-task.is-allday { background: var(--event-soft); color: var(--event-text); font-weight: 600; }
 .cal-task.is-todo { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
 .cal-task.done { color: var(--muted); text-decoration: line-through; background: transparent; }
 .cal-day.overdue .cal-task.is-todo:not(.done) { color: var(--danger); }
@@ -529,3 +537,55 @@ button {
   color: var(--muted);
   font-size: 0.9rem;
 }
+
+/* ---------- イベント（カレンダータブ） ---------- */
+
+.allday-form { margin-bottom: 12px; }
+.repeat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.repeat-label input { width: 16px; height: 16px; accent-color: var(--event); }
+
+.allday-item.is-allday { background: var(--event-soft); color: var(--event-text); font-weight: 600; }
+
+.event-list-wrap { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--border); }
+.event-list-title { margin: 0 0 8px; font-size: 1rem; }
+.event-list { list-style: none; margin: 0; padding: 0; }
+.event-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.event-date {
+  flex-shrink: 0;
+  min-width: 7.5em;
+  padding: 2px 8px;
+  border: none;
+  border-left: 3px solid var(--event);
+  border-radius: 0;
+  text-align: left;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.event-date:hover { color: var(--accent); }
+.event-text { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.event-tag {
+  flex-shrink: 0;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--event-soft);
+  color: var(--event-text);
+  font-size: 0.75rem;
+}
+.event-row .delete { border: none; color: var(--muted); font-size: 1.1rem; padding: 2px 8px; }
+.event-row .delete:hover { color: var(--danger); }
+.event-empty { margin: 8px 0; color: var(--muted); font-size: 0.9rem; }
+.allday-item .delete { border: none; padding: 0 6px; color: var(--muted); }
+.allday-item .delete:hover { color: var(--danger); }
