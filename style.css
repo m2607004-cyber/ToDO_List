@@ -376,8 +376,7 @@ button {
   background: transparent;
   color: var(--muted);
 }
-.todo-item .due:hover, .todo-item .due:focus,
-.todo-item .time:hover, .todo-item .time:focus { border-color: var(--border); }
+.todo-item .due:hover, .todo-item .due:focus { border-color: var(--border); }
 
 @media (max-width: 600px) {
   .todo-item { flex-wrap: wrap; }

@@ -15,8 +15,6 @@
   const form = $('todo-form');
   const input = $('todo-input');
   const dueInput = $('todo-due');
-  const startInput = $('todo-start');
-  const endInput = $('todo-end');
   const list = $('todo-list');
   const empty = $('empty');
   const count = $('count');
@@ -603,26 +601,12 @@
     });
     meta.appendChild(due);
 
-    const timeInput = (value, label, onChange) => {
-      const el = document.createElement('input');
-      el.type = 'time';
-      el.className = 'time';
-      el.value = value;
-      el.setAttribute('aria-label', label);
-      el.addEventListener('change', () => onChange(el.value));
-      return el;
-    };
-    const updateTimes = (start, end) => {
-      Object.assign(todo, normalizeTimes(start, end));
-      save();
-      render();
-    };
-    meta.appendChild(timeInput(todo.start, '開始時刻を変更', v => updateTimes(v, todo.end)));
+    // 時刻はスケジュールタブで設定したものを表示のみ
     if (todo.start) {
-      const sep = document.createElement('span');
-      sep.className = 'sep';
-      sep.textContent = '〜';
-      meta.append(sep, timeInput(todo.end, '終了時刻を変更', v => updateTimes(todo.start, v)));
+      const time = document.createElement('span');
+      time.className = 'time';
+      time.textContent = formatRange(todo);
+      meta.appendChild(time);
     }
 
     const del = document.createElement('button');
@@ -700,10 +684,8 @@
     e.preventDefault();
     const value = input.value.trim();
     if (!value) return;
-    addTodo(value, dueInput.value, startInput.value, endInput.value);
+    addTodo(value, dueInput.value, '', '');
     input.value = '';
-    startInput.value = '';
-    endInput.value = '';
   });
 
   dayForm.addEventListener('submit', (e) => {
