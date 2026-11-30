@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ToDo リスト</title>
-  <link rel="stylesheet" href="style.css?v=20261130h">
+  <link rel="stylesheet" href="style.css?v=20261130l">
 </head>
 <body>
   <main class="app">
@@ -64,16 +64,35 @@
         <button type="button" id="next-day" class="icon-btn" aria-label="次の日">›</button>
         <button type="button" id="day-today" class="push-right">今日</button>
         <button type="button" id="export-ics" class="export-btn" title="この日の予定を iPhone などのカレンダーに追加します">カレンダーに追加</button>
+        <button type="button" id="day-add-toggle" class="add-toggle" aria-label="予定を追加" aria-expanded="false" aria-controls="day-form">+</button>
       </div>
 
-      <form id="day-form" class="todo-form day-form" autocomplete="off">
-        <input id="day-text" type="text" placeholder="予定を入力（開始時刻は必須。時間の枠をクリックでも指定できます）" maxlength="200" aria-label="新しい予定" required>
+      <form id="day-form" class="todo-form day-form" autocomplete="off" hidden>
+        <input id="day-text" type="text" placeholder="予定を入力" maxlength="200" aria-label="新しい予定" required>
         <span class="time-range">
           <input id="day-start" type="time" aria-label="開始時刻（必須）" required>
           <span aria-hidden="true">〜</span>
           <input id="day-end" type="time" aria-label="終了時刻">
         </span>
+        <select id="day-repeat" aria-label="くり返し">
+          <option value="">くり返さない</option>
+          <option value="weekly">毎週（同じ曜日）</option>
+          <option value="school">平日（祝日は休み）</option>
+          <option value="weekdays">平日（月〜金）</option>
+          <option value="daily">毎日</option>
+          <option value="days">曜日を選ぶ…</option>
+        </select>
         <button type="submit">追加</button>
+        <div id="day-days" class="day-days" role="group" aria-label="くり返す曜日" hidden>
+          <label class="dow sun"><input type="checkbox" value="0">日</label>
+          <label class="dow"><input type="checkbox" value="1">月</label>
+          <label class="dow"><input type="checkbox" value="2">火</label>
+          <label class="dow"><input type="checkbox" value="3">水</label>
+          <label class="dow"><input type="checkbox" value="4">木</label>
+          <label class="dow"><input type="checkbox" value="5">金</label>
+          <label class="dow sat"><input type="checkbox" value="6">土</label>
+          <label class="repeat-label"><input id="day-skip-holiday" type="checkbox"> 祝日は休み</label>
+        </div>
       </form>
 
       <div id="allday" class="allday" hidden>
@@ -117,7 +136,7 @@
     </section>
   </main>
 
-  <script src="holidays.js?v=20261130h"></script>
-  <script src="app.js?v=20261130h"></script>
+  <script src="holidays.js?v=20261130l"></script>
+  <script src="app.js?v=20261130l"></script>
 </body>
 </html>

@@ -111,6 +111,20 @@ button {
 .icon-btn { padding: 2px 12px; font-size: 1.2rem; line-height: 1.4; }
 .push-right { margin-left: auto; }
 .export-btn { background: var(--accent); border-color: var(--accent); color: #fff; }
+.add-toggle {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-size: 1.6rem;
+  line-height: 1;
+  transition: transform 0.15s;
+}
+.add-toggle.open { transform: rotate(45deg); }
+.day-form[hidden] { display: none; }
 .cal-header { flex-wrap: wrap; }
 
 .cal-grid {
@@ -288,7 +302,7 @@ button {
 
 .todo-form { display: flex; gap: 8px; flex-wrap: wrap; }
 
-.todo-form input {
+.todo-form input, .todo-form select {
   font: inherit;
   padding: 10px 12px;
   border: 1px solid var(--border);
@@ -300,7 +314,30 @@ button {
 .todo-form input[type="time"] { padding: 10px 6px; }
 
 .time-range { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
-.todo-form input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.todo-form select { padding: 10px 8px; }
+
+/* くり返す曜日の選択 */
+.day-days { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; }
+.day-days[hidden] { display: none; }
+.dow { position: relative; cursor: pointer; }
+.dow input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.dow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg);
+  font-size: 0.9rem;
+}
+.dow.sun { color: var(--sun); }
+.dow.sat { color: var(--sat); }
+.dow:has(input:checked) { background: var(--accent); border-color: var(--accent); color: #fff; }
+.dow:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.day-days .repeat-label { margin-left: 4px; }
+.todo-form input:focus, .todo-form select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 
 .todo-form button[type="submit"] {
   background: var(--accent);
@@ -494,7 +531,58 @@ button {
 .tl-event.short { align-items: center; padding-top: 0; padding-bottom: 0; }
 .tl-event.short .tl-event-body { flex-direction: row; gap: 6px; white-space: nowrap; }
 .tl-event.short .tl-event-text { overflow: hidden; text-overflow: ellipsis; }
+.tl-event-body { cursor: pointer; }
+.tl-event-body:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
 .tl-event .delete { border: none; padding: 0 4px; color: var(--muted); line-height: 1.2; }
+
+/* 予定の背景色 */
+.tl-event[data-color], .swatch[data-color] { border-left-color: var(--c); background: var(--c-soft); }
+[data-color="red"]    { --c: #dc2626; --c-soft: #fde2e2; }
+[data-color="orange"] { --c: #ea580c; --c-soft: #ffe6d5; }
+[data-color="yellow"] { --c: #ca8a04; --c-soft: #fef3c7; }
+[data-color="green"]  { --c: #16a34a; --c-soft: #dcfce7; }
+[data-color="purple"] { --c: #7c3aed; --c-soft: #ede4fe; }
+[data-color="pink"]   { --c: #db2777; --c-soft: #fce4f1; }
+[data-color="gray"]   { --c: #6b7280; --c-soft: #eceef1; }
+@media (prefers-color-scheme: dark) {
+  [data-color="red"]    { --c: #f87171; --c-soft: #3d1d1d; }
+  [data-color="orange"] { --c: #fb923c; --c-soft: #3d2614; }
+  [data-color="yellow"] { --c: #facc15; --c-soft: #3a3210; }
+  [data-color="green"]  { --c: #4ade80; --c-soft: #163323; }
+  [data-color="purple"] { --c: #a78bfa; --c-soft: #2a2145; }
+  [data-color="pink"]   { --c: #f472b6; --c-soft: #3d1a2e; }
+  [data-color="gray"]   { --c: #9aa3ad; --c-soft: #2a2f36; }
+}
+
+.popover {
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: calc(100vw - 16px);
+  padding: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+.delete-menu { flex-direction: column; align-items: stretch; width: 220px; }
+.popover-note { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.danger-btn { color: var(--danger); }
+.swatch {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 2px solid var(--border);
+  border-left: 8px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent-soft);
+}
+.swatch[data-color] { border-left: 8px solid var(--c); }
+.swatch[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 2px; }
 .tl-event .delete:hover { color: var(--danger); }
 
 .tl-now {

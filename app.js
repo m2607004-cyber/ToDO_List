@@ -48,6 +48,10 @@
   const dayText = $('day-text');
   const dayStart = $('day-start');
   const dayEnd = $('day-end');
+  const dayRepeat = $('day-repeat');
+  const dayDays = $('day-days');
+  const daySkipHoliday = $('day-skip-holiday');
+  const dayDayBoxes = dayDays.querySelectorAll('input[type="checkbox"][value]');
   const allday = $('allday');
   const alldayList = $('allday-list');
   const timeline = $('timeline');
@@ -155,8 +159,8 @@
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   }
 
-  function addTodo(kind, text, due, start, end) {
-    todos.push({ id: newId(), kind, text, completed: false, due, ...normalizeTimes(start, end) });
+  function addTodo(kind, text, due, start, end, extra = {}) {
+    todos.push({ id: newId(), kind, text, completed: false, due, ...normalizeTimes(start, end), ...extra });
     save();
     render();
   }
@@ -171,6 +175,37 @@
     return todos.filter(t => isAllday(t) && t.due && (
       t.due === key ||
       (t.repeat === 'yearly' && t.due.slice(5) === key.slice(5) && t.due <= key)));
+  }
+
+  // スケジュールの予定がその日にあるか（くり返しを含む）
+  const REPEAT_LABELS = {
+    daily: '毎日', weekdays: '平日', school: '平日（祝日は休み）', weekly: '毎週',
+  };
+
+  function repeatLabel(t) {
+    if (t.repeat !== 'days') return REPEAT_LABELS[t.repeat] || '';
+    const names = [...(t.days || [])].sort().map(d => '日月火水木金土'[d]).join('・');
+    return `毎週 ${names}` + (t.skipHoliday ? '（祝日は休み）' : '');
+  }
+
+  function occursOn(t, key) {
+    if (!t.repeat) return t.due === key;
+    if (!t.due || key < t.due) return false;
+    if (t.until && key > t.until) return false;
+    if (t.skip && t.skip.includes(key)) return false;
+    const dow = fromKey(key).getDay();
+    switch (t.repeat) {
+      case 'daily': return true;
+      case 'weekdays': return dow >= 1 && dow <= 5;
+      case 'school': return dow >= 1 && dow <= 5 && !holidayName(key);
+      case 'weekly': return dow === fromKey(t.due).getDay();
+      case 'days': return (t.days || []).includes(dow) && !(t.skipHoliday && holidayName(key));
+      default: return t.due === key;
+    }
+  }
+
+  function eventsOn(key) {
+    return todos.filter(t => isEvent(t) && occursOn(t, key));
   }
 
   // カレンダー用：その日の「未完了タスク数」「イベント数」
@@ -474,7 +509,7 @@
       dayTitle.appendChild(badge);
     }
 
-    const dayTodos = todos.filter(t => isEvent(t) && t.due === dayDate);
+    const dayTodos = eventsOn(dayDate);
 
     // 時間指定なし
     const untimed = [...alldayOn(dayDate), ...dayTodos.filter(t => !t.start)];
@@ -502,7 +537,7 @@
       slot.addEventListener('click', () => {
         dayStart.value = `${pad2(h)}:00`;
         dayEnd.value = h < 23 ? `${pad2(h + 1)}:00` : '23:59';
-        dayText.focus();
+        setDayFormOpen(true);
       });
       tlGrid.appendChild(slot);
     }
@@ -573,23 +608,146 @@
     body.className = 'tl-event-body';
     const time = document.createElement('span');
     time.className = 'tl-event-time';
-    time.textContent = formatRange(todo);
+    time.textContent = formatRange(todo) + (todo.repeat ? ' ↻' : '');
+    if (todo.repeat) time.title = `くり返し：${repeatLabel(todo)}`;
     const text = document.createElement('span');
     text.className = 'tl-event-text';
     text.textContent = todo.text;
     body.append(time, text);
     el.title = `${formatRange(todo)} ${todo.text}`;
 
+    if (todo.color) el.dataset.color = todo.color;
+
+    // 予定をタップすると背景色を選べる
+    body.tabIndex = 0;
+    body.setAttribute('role', 'button');
+    body.setAttribute('aria-label', `「${todo.text}」の色を変更`);
+    body.addEventListener('click', (e) => { e.stopPropagation(); openColorPicker(todo, el); });
+    body.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openColorPicker(todo, el); }
+    });
+
     const del = document.createElement('button');
     del.type = 'button';
     del.className = 'delete';
     del.textContent = '×';
     del.setAttribute('aria-label', `「${todo.text}」を削除`);
-    del.addEventListener('click', () => removeTodo(todo.id));
+    del.addEventListener('click', (e) => {
+      if (!todo.repeat) { removeTodo(todo.id); return; }
+      e.stopPropagation();
+      openDeleteMenu(todo, el);
+    });
 
     el.append(body, del);
     return el;
   }
+
+  // くり返しの予定の削除：この日だけ／この日以降／すべて
+  function openDeleteMenu(todo, anchor) {
+    const key = dayDate;
+    const menu = document.createElement('div');
+    menu.className = 'popover delete-menu';
+    menu.setAttribute('role', 'dialog');
+    menu.setAttribute('aria-label', `「${todo.text}」の削除`);
+
+    const note = document.createElement('p');
+    note.className = 'popover-note';
+    note.textContent = `くり返しの予定（${repeatLabel(todo)}）です`;
+    menu.appendChild(note);
+
+    const actions = [
+      ['この日だけ削除', () => { todo.skip = [...(todo.skip || []), key]; }],
+      ['この日以降を削除', () => {
+        if (key <= todo.due) todos = todos.filter(t => t.id !== todo.id);
+        else todo.until = addDays(key, -1);
+      }],
+      ['すべての回を削除', () => { todos = todos.filter(t => t.id !== todo.id); }],
+    ];
+    for (const [label, fn] of actions) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'danger-btn';
+      b.textContent = label;
+      b.addEventListener('click', () => { fn(); save(); closeColorPicker(); render(); });
+      menu.appendChild(b);
+    }
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.textContent = 'やめる';
+    cancel.addEventListener('click', closeColorPicker);
+    menu.appendChild(cancel);
+
+    showPopover(menu, anchor);
+  }
+
+  // ----- 予定の背景色 -----
+
+  const EVENT_COLORS = [
+    { key: '', name: '青' },
+    { key: 'red', name: '赤' },
+    { key: 'orange', name: 'オレンジ' },
+    { key: 'yellow', name: '黄' },
+    { key: 'green', name: '緑' },
+    { key: 'purple', name: '紫' },
+    { key: 'pink', name: 'ピンク' },
+    { key: 'gray', name: 'グレー' },
+  ];
+
+  let colorPicker = null;
+
+  function closeColorPicker() {
+    if (colorPicker) { colorPicker.remove(); colorPicker = null; }
+  }
+
+  function openColorPicker(todo, anchor) {
+    closeColorPicker();
+    const picker = document.createElement('div');
+    picker.className = 'popover color-picker';
+    picker.setAttribute('role', 'dialog');
+    picker.setAttribute('aria-label', `「${todo.text}」の色`);
+
+    for (const c of EVENT_COLORS) {
+      const sw = document.createElement('button');
+      sw.type = 'button';
+      sw.className = 'swatch';
+      if (c.key) sw.dataset.color = c.key;
+      sw.title = c.name;
+      sw.setAttribute('aria-label', c.name);
+      sw.setAttribute('aria-pressed', String((todo.color || '') === c.key));
+      sw.addEventListener('click', () => {
+        if (c.key) todo.color = c.key; else delete todo.color;
+        save();
+        closeColorPicker();
+        render();
+      });
+      picker.appendChild(sw);
+    }
+    showPopover(picker, anchor);
+  }
+
+  // 予定のすぐ下（入らなければ上）に小さな窓を出す
+  function showPopover(picker, anchor) {
+    closeColorPicker();
+    picker.addEventListener('click', (e) => e.stopPropagation());
+    document.body.appendChild(picker);
+    colorPicker = picker;
+
+    const r = anchor.getBoundingClientRect();
+    const pw = picker.offsetWidth;
+    const ph = picker.offsetHeight;
+    const vw = document.documentElement.clientWidth;
+    picker.style.width = `${pw}px`; // 位置をずらしても折り返さないよう幅を固定
+    const left = Math.max(8, Math.min(r.left, vw - pw - 8));
+    let top = r.top + Math.min(r.height, 48) + 4;
+    if (top + ph > window.innerHeight - 8) top = Math.max(8, r.top - ph - 4);
+    picker.style.left = `${left + window.scrollX}px`;
+    picker.style.top = `${top + window.scrollY}px`;
+    const current = picker.querySelector('[aria-pressed="true"], button');
+    if (current) current.focus();
+  }
+
+  document.addEventListener('click', closeColorPicker);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeColorPicker(); });
 
   function renderAlldayItem(todo) {
     const li = document.createElement('li');
@@ -630,7 +788,7 @@
       const d = new Date();
       minutes = d.getHours() * 60 + d.getMinutes() - 60;
     } else {
-      const starts = todos.filter(t => isEvent(t) && t.due === dayDate && t.start).map(t => toMinutes(t.start));
+      const starts = eventsOn(dayDate).filter(t => t.start).map(t => toMinutes(t.start));
       minutes = starts.length ? Math.min(...starts) - 30 : 8 * 60;
     }
     timeline.scrollTop = Math.max(0, minutes / 60 * HOUR_PX);
@@ -789,11 +947,60 @@
       dayStart.focus();
       return;
     }
-    addTodo('event', value, dayDate, dayStart.value, dayEnd.value);
+    let extra = {};
+    if (dayRepeat.value === 'days') {
+      const days = [...dayDayBoxes].filter(b => b.checked).map(b => Number(b.value));
+      if (!days.length) {
+        alert('くり返す曜日を選んでください。');
+        dayDayBoxes[0].focus();
+        return;
+      }
+      extra = { repeat: 'days', days, skipHoliday: daySkipHoliday.checked };
+    } else if (dayRepeat.value) {
+      extra = { repeat: dayRepeat.value };
+    }
+    addTodo('event', value, dayDate, dayStart.value, dayEnd.value, extra);
     dayText.value = '';
     dayStart.value = '';
     dayEnd.value = '';
+    dayRepeat.value = '';
+    updateDayDays();
+    setDayFormOpen(false);
   });
+
+  // 「+」で予定の入力欄を開く／閉じる
+  const dayAddToggle = $('day-add-toggle');
+  function setDayFormOpen(open) {
+    dayForm.hidden = !open;
+    dayAddToggle.setAttribute('aria-expanded', String(open));
+    dayAddToggle.setAttribute('aria-label', open ? '入力欄を閉じる' : '予定を追加');
+    dayAddToggle.classList.toggle('open', open);
+    if (open) {
+      dayText.focus();
+    } else {
+      dayText.value = '';
+      dayStart.value = '';
+      dayEnd.value = '';
+      dayRepeat.value = '';
+      updateDayDays();
+    }
+  }
+  dayAddToggle.addEventListener('click', () => setDayFormOpen(dayForm.hidden));
+  dayForm.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { setDayFormOpen(false); dayAddToggle.focus(); }
+  });
+
+  // 「曜日を選ぶ」のときだけ曜日のチェックを出す（最初は表示中の日の曜日にチェック）
+  function updateDayDays() {
+    const show = dayRepeat.value === 'days';
+    if (show && dayDays.hidden) {
+      const dow = fromKey(dayDate).getDay();
+      dayDayBoxes.forEach(b => { b.checked = Number(b.value) === dow; });
+      daySkipHoliday.checked = false;
+    }
+    dayDays.hidden = !show;
+  }
+  dayRepeat.addEventListener('change', updateDayDays);
 
   alldayForm.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -922,7 +1129,7 @@
   }
 
   function exportDay() {
-    const items = [...alldayOn(dayDate), ...todos.filter(t => isEvent(t) && t.due === dayDate).sort(byDueAndTime)];
+    const items = [...alldayOn(dayDate), ...eventsOn(dayDate).sort(byDueAndTime)];
     if (!items.length) {
       alert('この日の予定はありません。');
       return;
