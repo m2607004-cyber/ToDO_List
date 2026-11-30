@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ToDo リスト</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <h1>ToDo リスト</h1>
+
+    <nav class="tabs" role="tablist" aria-label="画面切り替え">
+      <button type="button" role="tab" id="tab-tasks" data-tab="tasks" aria-controls="panel-tasks">タスク</button>
+      <button type="button" role="tab" id="tab-day" data-tab="day" aria-controls="panel-day">スケジュール</button>
+      <button type="button" role="tab" id="tab-calendar" data-tab="calendar" aria-controls="panel-calendar">カレンダー</button>
+    </nav>
+
+    <!-- カレンダー（月表示） -->
+    <section class="calendar" id="panel-calendar" role="tabpanel" aria-labelledby="tab-calendar">
+      <div class="cal-header">
+        <button type="button" id="prev-month" class="icon-btn" aria-label="前の月">‹</button>
+        <h2 id="cal-title" aria-live="polite"></h2>
+        <button type="button" id="next-month" class="icon-btn" aria-label="次の月">›</button>
+        <button type="button" id="today-btn" class="push-right">今日</button>
+        <div class="segmented" role="group" aria-label="表示単位">
+          <button type="button" data-cal-mode="month" aria-pressed="true">月</button>
+          <button type="button" data-cal-mode="year" aria-pressed="false">年</button>
+        </div>
+      </div>
+
+      <!-- 月ごと -->
+      <div id="month-view">
+        <div class="cal-grid cal-weekdays" aria-hidden="true">
+          <span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span>
+        </div>
+        <div class="cal-grid" id="cal-days"></div>
+      </div>
+
+      <!-- 1年 -->
+      <div id="year-view" class="year-grid" hidden></div>
+    </section>
+
+    <!-- 1日のスケジュール（時間ごとの予定） -->
+    <section class="day-view" id="panel-day" role="tabpanel" aria-labelledby="tab-day">
+      <div class="cal-header">
+        <button type="button" id="prev-day" class="icon-btn" aria-label="前の日">‹</button>
+        <h2 id="day-title" aria-live="polite"></h2>
+        <button type="button" id="next-day" class="icon-btn" aria-label="次の日">›</button>
+        <button type="button" id="day-today" class="push-right">今日</button>
+        <button type="button" id="show-in-list">一覧で見る</button>
+      </div>
+
+      <form id="day-form" class="todo-form day-form" autocomplete="off">
+        <input id="day-text" type="text" placeholder="予定を入力（時間の枠をクリックでも時刻を指定できます）" maxlength="200" aria-label="新しい予定" required>
+        <span class="time-range">
+          <input id="day-start" type="time" aria-label="開始時刻">
+          <span aria-hidden="true">〜</span>
+          <input id="day-end" type="time" aria-label="終了時刻">
+        </span>
+        <button type="submit">追加</button>
+      </form>
+
+      <div id="allday" class="allday" hidden>
+        <span class="allday-label">時間指定なし</span>
+        <ul id="allday-list" class="allday-list"></ul>
+      </div>
+
+      <div id="timeline" class="timeline">
+        <div id="tl-grid" class="tl-grid"></div>
+      </div>
+    </section>
+
+    <!-- タスク -->
+    <section class="tasks" id="panel-tasks" role="tabpanel" aria-labelledby="tab-tasks">
+      <form id="todo-form" class="todo-form" autocomplete="off">
+        <input id="todo-input" type="text" placeholder="やることを入力して Enter" maxlength="200" aria-label="新しいタスク" required>
+        <input id="todo-due" type="date" aria-label="期日">
+        <span class="time-range">
+          <input id="todo-start" type="time" aria-label="開始時刻">
+          <span aria-hidden="true">〜</span>
+          <input id="todo-end" type="time" aria-label="終了時刻">
+        </span>
+        <button type="submit">追加</button>
+      </form>
+
+      <div class="toolbar">
+        <div class="filters" role="tablist" aria-label="表示切り替え">
+          <button type="button" data-filter="all" class="active">すべて</button>
+          <button type="button" data-filter="active">未完了</button>
+          <button type="button" data-filter="completed">完了済み</button>
+        </div>
+        <div id="date-chip" class="date-chip" hidden>
+          <span id="date-chip-label"></span>
+          <button type="button" id="clear-date" aria-label="日付の絞り込みを解除">×</button>
+        </div>
+      </div>
+
+      <ul id="todo-list" class="todo-list"></ul>
+
+      <p id="empty" class="empty" hidden>タスクはありません</p>
+
+      <footer class="footer">
+        <span id="count">0 件の未完了タスク</span>
+        <button type="button" id="clear-completed">完了済みを削除</button>
+      </footer>
+    </section>
+  </main>
+
+  <script src="holidays.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
