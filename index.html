@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ToDo リスト</title>
-  <link rel="stylesheet" href="style.css?v=20261130b">
+  <link rel="stylesheet" href="style.css?v=20261130e">
 </head>
 <body>
   <main class="app">
@@ -49,12 +49,13 @@
         <button type="button" id="next-day" class="icon-btn" aria-label="次の日">›</button>
         <button type="button" id="day-today" class="push-right">今日</button>
         <button type="button" id="show-in-list">一覧で見る</button>
+        <button type="button" id="export-ics" class="export-btn" title="この日の予定を iPhone などのカレンダーに追加します">カレンダーに追加</button>
       </div>
 
       <form id="day-form" class="todo-form day-form" autocomplete="off">
-        <input id="day-text" type="text" placeholder="予定を入力（時間の枠をクリックでも時刻を指定できます）" maxlength="200" aria-label="新しい予定" required>
+        <input id="day-text" type="text" placeholder="予定を入力（開始時刻は必須。時間の枠をクリックでも指定できます）" maxlength="200" aria-label="新しい予定" required>
         <span class="time-range">
-          <input id="day-start" type="time" aria-label="開始時刻">
+          <input id="day-start" type="time" aria-label="開始時刻（必須）" required>
           <span aria-hidden="true">〜</span>
           <input id="day-end" type="time" aria-label="終了時刻">
         </span>
@@ -102,7 +103,7 @@
     </section>
   </main>
 
-  <script src="holidays.js?v=20261130b"></script>
-  <script src="app.js?v=20261130b"></script>
+  <script src="holidays.js?v=20261130e"></script>
+  <script src="app.js?v=20261130e"></script>
 </body>
 </html>

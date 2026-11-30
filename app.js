@@ -127,7 +127,9 @@
     try {
       const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
       if (!Array.isArray(data)) return [];
-      return data.map(t => ({ due: '', start: '', end: '', ...t }));
+      // kind: 'task'（タスクタブ）または 'event'（スケジュールタブの予定）
+      // 以前のデータは、時刻があれば予定、なければタスクとして扱う
+      return data.map(t => ({ due: '', start: '', end: '', kind: t.start ? 'event' : 'task', ...t }));
     } catch {
       return [];
     }
@@ -145,10 +147,31 @@
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   }
 
-  function addTodo(text, due, start, end) {
-    todos.push({ id: newId(), text, completed: false, due, ...normalizeTimes(start, end) });
+  function addTodo(kind, text, due, start, end) {
+    todos.push({ id: newId(), kind, text, completed: false, due, ...normalizeTimes(start, end) });
     save();
     render();
+  }
+
+  const isTask = (t) => t.kind === 'task';
+  const isEvent = (t) => t.kind === 'event';
+  const isDone = (t) => isTask(t) && t.completed; // 完了はタスクだけ
+
+  // カレンダー用：その日の「未完了タスク数」「予定数」
+  function dayStats(items) {
+    const openTasks = items.filter(t => isTask(t) && !t.completed).length;
+    const events = items.filter(isEvent).length;
+    return { openTasks, events, active: openTasks + events };
+  }
+
+  // カレンダーのマス内の並び：予定（時刻順）→ 未完了タスク → 完了タスク
+  function byCalendarOrder(a, b) {
+    return (isTask(a) - isTask(b)) || (isDone(a) - isDone(b)) || byDueAndTime(a, b);
+  }
+
+  function calendarLabel(t) {
+    if (isTask(t)) return (t.completed ? '✓ ' : '☐ ') + t.text;
+    return (t.start ? formatTime(t.start) + ' ' : '') + t.text;
   }
 
   function removeTodo(id) {
@@ -248,7 +271,7 @@
         const date = new Date(viewYear, m, d);
         const key = toKey(date);
         const dayTodos = byDate.get(key) || [];
-        const open = dayTodos.filter(t => !t.completed).length;
+        const { openTasks, active } = dayStats(dayTodos);
 
         const cell = document.createElement('button');
         cell.type = 'button';
@@ -257,7 +280,8 @@
         if (date.getDay() === 0) cell.classList.add('sun');
         if (date.getDay() === 6) cell.classList.add('sat');
         if (key === today) cell.classList.add('today');
-        if (open > 0) cell.classList.add(key < today ? 'overdue' : 'has-tasks');
+        if (openTasks > 0 && key < today) cell.classList.add('overdue');
+        else if (active > 0) cell.classList.add('has-tasks');
         else if (dayTodos.length) cell.classList.add('done-only');
         const holiday = holidayName(key);
         if (holiday) cell.classList.add('holiday');
@@ -265,7 +289,7 @@
         const label = `${m + 1}月${d}日` + (holiday ? `（${holiday}）` : '') + (dayTodos.length ? `、予定${dayTodos.length}件` : '');
         cell.setAttribute('aria-label', label);
         cell.title = dayTodos.length
-          ? `${label}\n` + [...dayTodos].sort(byDueAndTime).map(t => `${t.start ? formatTime(t.start) + ' ' : ''}${t.text}`).join('\n')
+          ? `${label}\n` + [...dayTodos].sort(byCalendarOrder).map(calendarLabel).join('\n')
           : label;
         cell.addEventListener('click', () => openDay(key));
         grid.appendChild(cell);
@@ -290,7 +314,7 @@
       const date = new Date(viewYear, viewMonth, 1 - firstWeekday + i);
       const key = toKey(date);
       const dayTodos = byDate.get(key) || [];
-      const open = dayTodos.filter(t => !t.completed).length;
+      const { openTasks, events, active } = dayStats(dayTodos);
 
       const cell = document.createElement('button');
       cell.type = 'button';
@@ -299,12 +323,12 @@
       if (date.getDay() === 0) cell.classList.add('sun');
       if (date.getDay() === 6) cell.classList.add('sat');
       if (key === today) cell.classList.add('today');
-      if (open > 0 && key < today) cell.classList.add('overdue');
+      if (openTasks > 0 && key < today) cell.classList.add('overdue');
       const holiday = holidayName(key);
       if (holiday) cell.classList.add('holiday');
       cell.setAttribute('aria-label',
         formatDate(key) + (holiday ? ` ${holiday}` : '') +
-        `、予定${dayTodos.length}件` + (open ? `（未完了${open}件）` : '') + '。押すと時間ごとの予定を表示');
+        `、予定${events}件、未完了タスク${openTasks}件。押すと時間ごとの予定を表示`);
 
       const head = document.createElement('span');
       head.className = 'cal-head';
@@ -321,13 +345,13 @@
       cell.appendChild(head);
 
       if (dayTodos.length) {
-        const sorted = [...dayTodos].sort((a, b) => (a.completed - b.completed) || byDueAndTime(a, b));
+        const sorted = [...dayTodos].sort(byCalendarOrder);
         const titles = document.createElement('span');
         titles.className = 'cal-titles';
         for (const t of sorted.slice(0, MAX_TITLES_IN_CELL)) {
           const s = document.createElement('span');
-          s.className = 'cal-task' + (t.completed ? ' done' : '');
-          s.textContent = (t.start ? formatTime(t.start) + ' ' : '') + t.text;
+          s.className = 'cal-task' + (isTask(t) ? ' is-todo' : '') + (isDone(t) ? ' done' : '');
+          s.textContent = calendarLabel(t);
           titles.appendChild(s);
         }
         if (sorted.length > MAX_TITLES_IN_CELL) {
@@ -340,8 +364,8 @@
 
         // スマホ幅ではタイトルの代わりに件数バッジを表示
         const badge = document.createElement('span');
-        badge.className = 'cal-badge' + (open ? '' : ' done');
-        badge.textContent = open || '✓';
+        badge.className = 'cal-badge' + (active ? '' : ' done');
+        badge.textContent = active || '✓';
         cell.appendChild(badge);
       }
 
@@ -364,7 +388,7 @@
       dayTitle.appendChild(badge);
     }
 
-    const dayTodos = todos.filter(t => t.due === dayDate);
+    const dayTodos = todos.filter(t => isEvent(t) && t.due === dayDate);
 
     // 時間指定なし
     const untimed = dayTodos.filter(t => !t.start);
@@ -452,18 +476,12 @@
   function renderEvent(todo, col, cols) {
     const { start, end } = eventRange(todo);
     const el = document.createElement('div');
-    el.className = 'tl-event' + (todo.completed ? ' completed' : '');
+    el.className = 'tl-event';
     el.style.top = `${start / 60 * HOUR_PX}px`;
     el.style.height = `${Math.max((end - start) / 60 * HOUR_PX - 2, 20)}px`;
     el.style.left = `calc(${col / cols * 100}% + 2px)`;
     el.style.width = `calc(${100 / cols}% - 4px)`;
     if (end - start < 45) el.classList.add('short');
-
-    const check = document.createElement('input');
-    check.type = 'checkbox';
-    check.checked = todo.completed;
-    check.setAttribute('aria-label', '完了にする');
-    check.addEventListener('change', () => setCompleted(todo, check.checked));
 
     const body = document.createElement('div');
     body.className = 'tl-event-body';
@@ -483,19 +501,13 @@
     del.setAttribute('aria-label', `「${todo.text}」を削除`);
     del.addEventListener('click', () => removeTodo(todo.id));
 
-    el.append(check, body, del);
+    el.append(body, del);
     return el;
   }
 
   function renderAlldayItem(todo) {
     const li = document.createElement('li');
-    li.className = 'allday-item' + (todo.completed ? ' completed' : '');
-
-    const check = document.createElement('input');
-    check.type = 'checkbox';
-    check.checked = todo.completed;
-    check.setAttribute('aria-label', '完了にする');
-    check.addEventListener('change', () => setCompleted(todo, check.checked));
+    li.className = 'allday-item';
 
     const text = document.createElement('span');
     text.className = 'text';
@@ -508,7 +520,7 @@
     del.setAttribute('aria-label', `「${todo.text}」を削除`);
     del.addEventListener('click', () => removeTodo(todo.id));
 
-    li.append(check, text, del);
+    li.append(text, del);
     return li;
   }
 
@@ -532,7 +544,7 @@
       const d = new Date();
       minutes = d.getHours() * 60 + d.getMinutes() - 60;
     } else {
-      const starts = todos.filter(t => t.due === dayDate && t.start).map(t => toMinutes(t.start));
+      const starts = todos.filter(t => isEvent(t) && t.due === dayDate && t.start).map(t => toMinutes(t.start));
       minutes = starts.length ? Math.min(...starts) - 30 : 8 * 60;
     }
     timeline.scrollTop = Math.max(0, minutes / 60 * HOUR_PX);
@@ -544,7 +556,8 @@
     list.textContent = '';
     const today = todayKey();
 
-    const visible = todos
+    const tasks = todos.filter(isTask);
+    const visible = tasks
       .filter(t =>
         filter === 'active' ? !t.completed :
         filter === 'completed' ? t.completed : true)
@@ -561,9 +574,9 @@
     empty.hidden = visible.length > 0;
     empty.textContent = listDate ? 'この日のタスクはありません' : 'タスクはありません';
 
-    const remaining = todos.filter(t => !t.completed).length;
+    const remaining = tasks.filter(t => !t.completed).length;
     count.textContent = `${remaining} 件の未完了タスク`;
-    clearBtn.hidden = !todos.some(t => t.completed);
+    clearBtn.hidden = !tasks.some(t => t.completed);
   }
 
   function renderItem(todo, today) {
@@ -600,14 +613,6 @@
       render();
     });
     meta.appendChild(due);
-
-    // 時刻はスケジュールタブで設定したものを表示のみ
-    if (todo.start) {
-      const time = document.createElement('span');
-      time.className = 'time';
-      time.textContent = formatRange(todo);
-      meta.appendChild(time);
-    }
 
     const del = document.createElement('button');
     del.type = 'button';
@@ -684,7 +689,7 @@
     e.preventDefault();
     const value = input.value.trim();
     if (!value) return;
-    addTodo(value, dueInput.value, '', '');
+    addTodo('task', value, dueInput.value, '', '');
     input.value = '';
   });
 
@@ -692,7 +697,13 @@
     e.preventDefault();
     const value = dayText.value.trim();
     if (!value) return;
-    addTodo(value, dayDate, dayStart.value, dayEnd.value);
+    // 予定は開始時刻が必須
+    if (!dayStart.value) {
+      alert('開始時刻を入力してください。');
+      dayStart.focus();
+      return;
+    }
+    addTodo('event', value, dayDate, dayStart.value, dayEnd.value);
     dayText.value = '';
     dayStart.value = '';
     dayEnd.value = '';
@@ -707,7 +718,7 @@
   });
 
   clearBtn.addEventListener('click', () => {
-    todos = todos.filter(t => !t.completed);
+    todos = todos.filter(t => !isDone(t));
     save();
     render();
   });
@@ -750,6 +761,93 @@
     renderList();
     showTab('tasks');
   });
+
+  // ---------- カレンダーアプリへの書き出し（.ics） ----------
+
+  // iCalendar のテキスト用エスケープ
+  function icsEscape(s) {
+    return s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  }
+
+  // 1 行 75 バイトまでに折り返す（日本語は 1 文字 3 バイト）
+  function icsFold(line) {
+    const enc = new TextEncoder();
+    const out = [];
+    let cur = '';
+    let bytes = 0;
+    for (const ch of line) {
+      const b = enc.encode(ch).length;
+      const limit = out.length ? 74 : 75; // 継続行は先頭の空白 1 バイト分少ない
+      if (bytes + b > limit) {
+        out.push(cur);
+        cur = '';
+        bytes = 0;
+      }
+      cur += ch;
+      bytes += b;
+    }
+    out.push(cur);
+    return out.join('\r\n ');
+  }
+
+  // 'YYYY-MM-DD' + 分 → 'YYYYMMDDTHHMMSS'（端末のタイムゾーンの時刻）
+  function icsDateTime(key, minutes) {
+    const d = fromKey(key);
+    d.setMinutes(minutes);
+    return toKey(d).replace(/-/g, '') + `T${pad2(d.getHours())}${pad2(d.getMinutes())}00`;
+  }
+
+  function buildIcs(dateKey, items) {
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//ToDo List//JA',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+    ];
+    for (const t of items) {
+      lines.push('BEGIN:VEVENT', `UID:${t.id}@todo-list`, `DTSTAMP:${stamp}`);
+      if (t.start) {
+        const { start, end } = eventRange(t);
+        lines.push(`DTSTART:${icsDateTime(dateKey, start)}`, `DTEND:${icsDateTime(dateKey, end)}`);
+      } else {
+        // 時間指定なしは終日の予定にする
+        lines.push(`DTSTART;VALUE=DATE:${dateKey.replace(/-/g, '')}`,
+                   `DTEND;VALUE=DATE:${addDays(dateKey, 1).replace(/-/g, '')}`);
+      }
+      lines.push(`SUMMARY:${icsEscape(t.text)}`, 'END:VEVENT');
+    }
+    lines.push('END:VCALENDAR');
+    return lines.map(icsFold).join('\r\n') + '\r\n';
+  }
+
+  function exportDay() {
+    const items = todos.filter(t => isEvent(t) && t.due === dayDate).sort(byDueAndTime);
+    if (!items.length) {
+      alert('この日の予定はありません。');
+      return;
+    }
+    const blob = new Blob([buildIcs(dayDate, items)], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    if (isIOS) {
+      // iPhone の Safari は .ics を開くと「すべてを追加」でカレンダーに取り込める
+      location.href = url;
+    } else {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `schedule-${dayDate}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60 * 1000);
+  }
+
+  $('export-ics').addEventListener('click', exportDay);
 
   // 日表示の「現在時刻」の線を 1 分ごとに更新
   setInterval(() => { if (!dayPanel.hidden) renderDayView(); }, 60 * 1000);

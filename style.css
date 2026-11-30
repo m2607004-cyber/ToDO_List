@@ -104,6 +104,7 @@ button {
 
 .icon-btn { padding: 2px 12px; font-size: 1.2rem; line-height: 1.4; }
 .push-right { margin-left: auto; }
+.export-btn { background: var(--accent); border-color: var(--accent); color: #fff; }
 .cal-header { flex-wrap: wrap; }
 
 .cal-grid {
@@ -249,8 +250,9 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.cal-task.is-todo { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
 .cal-task.done { color: var(--muted); text-decoration: line-through; background: transparent; }
-.cal-day.overdue .cal-task:not(.done) { color: var(--danger); }
+.cal-day.overdue .cal-task.is-todo:not(.done) { color: var(--danger); }
 
 .cal-more { font-size: 0.7rem; color: var(--muted); padding-left: 4px; }
 
@@ -423,7 +425,6 @@ button {
   font-size: 0.9rem;
 }
 .allday-item .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.allday-item.completed .text { color: var(--muted); text-decoration: line-through; }
 
 .timeline {
   height: min(560px, 65vh);
@@ -479,15 +480,12 @@ button {
   line-height: 1.3;
   pointer-events: auto;
 }
-.tl-event input[type="checkbox"] { margin: 1px 0 0; flex-shrink: 0; accent-color: var(--accent); }
 .tl-event-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tl-event-time { font-size: 0.75rem; color: var(--muted); }
 .tl-event-text { font-weight: 600; overflow-wrap: anywhere; }
 .tl-event.short { align-items: center; padding-top: 0; padding-bottom: 0; }
 .tl-event.short .tl-event-body { flex-direction: row; gap: 6px; white-space: nowrap; }
 .tl-event.short .tl-event-text { overflow: hidden; text-overflow: ellipsis; }
-.tl-event.completed { opacity: 0.55; }
-.tl-event.completed .tl-event-text { text-decoration: line-through; }
 .tl-event .delete { border: none; padding: 0 4px; color: var(--muted); line-height: 1.2; }
 .tl-event .delete:hover { color: var(--danger); }
 
