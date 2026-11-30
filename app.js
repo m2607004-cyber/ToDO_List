@@ -1227,6 +1227,7 @@
   const MEMO_CUR_KEY = 'todo-list.memocat';
   const memoCatList = $('memo-cat-list');
   const memoCatEdit = $('memo-cat-edit');
+  const memoCatDel = $('memo-cat-del');
 
   let memoCats = (() => {
     try {
@@ -1276,6 +1277,7 @@
       memoCatList.appendChild(b);
     }
     memoCatEdit.hidden = memoCat === '';
+    memoCatDel.hidden = memoCat === '';
     const cur = memoCatList.querySelector('[aria-selected="true"]');
     // 選んでいるタブが見えるように横スクロール（ページ自体は動かさない）
     if (cur) {
@@ -1305,14 +1307,17 @@
   memoCatEdit.addEventListener('click', () => {
     const cat = memoCats.find(c => c.id === memoCat);
     if (!cat) return;
-    const name = prompt(`タブの名前を変更します。\n空にして OK を押すと、このタブを削除します。`, cat.name);
-    if (name === null) return;
-    if (name.trim()) {
-      cat.name = name.trim().slice(0, 20);
-      saveMemoCats();
-      renderMemos();
-      return;
-    }
+    const name = prompt('タブの名前', cat.name);
+    if (name === null || !name.trim()) return;
+    cat.name = name.trim().slice(0, 20);
+    saveMemoCats();
+    renderMemos();
+  });
+
+  // 削除ボタン：タブを消す（中のメモは「一般」に移す）
+  memoCatDel.addEventListener('click', () => {
+    const cat = memoCats.find(c => c.id === memoCat);
+    if (!cat) return;
     const count = memos.filter(m => m.cat === cat.id && !isEmptyMemo(m)).length;
     const msg = count
       ? `タブ「${cat.name}」を削除しますか？\n中のメモ ${count} 件は「一般」に移ります。`
