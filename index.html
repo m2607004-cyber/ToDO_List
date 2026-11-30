@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ToDo リスト</title>
-  <link rel="stylesheet" href="style.css?v=20261130t">
+  <link rel="stylesheet" href="style.css?v=20261130v">
 </head>
 <body>
   <main class="app">
@@ -144,6 +144,12 @@
         <button type="button" id="next-memo-day" class="icon-btn" aria-label="次の日">›</button>
         <button type="button" id="memo-today" class="push-right">今日</button>
       </div>
+      <!-- 授業などで分けるタブ -->
+      <div class="memo-cats">
+        <div id="memo-cat-list" class="memo-cat-list" role="tablist" aria-label="メモの分類"></div>
+        <button type="button" id="memo-cat-add" class="memo-cat-btn" aria-label="タブを追加" title="タブを追加">+</button>
+        <button type="button" id="memo-cat-edit" class="memo-cat-btn" aria-label="このタブの名前変更・削除" title="名前変更・削除" hidden>✎</button>
+      </div>
       <div class="memo-header">
         <span id="memo-count" class="memo-count"></span>
         <button type="button" id="memo-add" class="memo-add">+ 新しいメモ</button>
@@ -153,7 +159,7 @@
     </section>
   </main>
 
-  <script src="holidays.js?v=20261130t"></script>
-  <script src="app.js?v=20261130t"></script>
+  <script src="holidays.js?v=20261130v"></script>
+  <script src="app.js?v=20261130v"></script>
 </body>
 </html>

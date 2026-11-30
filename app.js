@@ -954,6 +954,15 @@
   let memoDate = todayKey(); // 表示中のメモの日付
   const memoTitle = $('memo-title');
 
+  // 文字も写真もないメモ
+  const isEmptyMemo = (m) => !m.text.trim() && !(m.photos && m.photos.length);
+
+  function removeMemo(memo) {
+    memos = memos.filter(m => m.id !== memo.id);
+    for (const id of memo.photos || []) deletePhoto(id);
+    saveMemos();
+  }
+
   function saveMemos() {
     try { localStorage.setItem(MEMO_KEY, JSON.stringify(memos)); } catch { /* 無視 */ }
   }
@@ -983,8 +992,11 @@
       memoTitle.appendChild(badge);
     }
 
+    renderMemoCats();
+
     memoList.textContent = '';
-    const dayMemos = memos.filter(m => m.date === memoDate).sort((a, b) => b.updated - a.updated);
+    const dayMemos = memos.filter(m => m.date === memoDate && catOf(m) === memoCat)
+      .sort((a, b) => b.updated - a.updated);
     for (const memo of dayMemos) memoList.appendChild(renderMemo(memo));
     memoEmpty.hidden = dayMemos.length > 0;
     memoCount.textContent = dayMemos.length ? `${dayMemos.length} 件` : '';
@@ -1013,13 +1025,61 @@
       autoGrow(ta);
       saveMemos();
     });
-    // 空のまま離れたメモは消す
+    // 空のまま離れたメモは消す（写真を選んでいる途中は消さない）
     ta.addEventListener('blur', () => {
-      if (!memo.text.trim()) {
-        memos = memos.filter(m => m.id !== memo.id);
-        saveMemos();
+      setTimeout(() => {
+        if (picking || !memos.includes(memo) || !isEmptyMemo(memo)) return;
+        removeMemo(memo);
         renderMemos();
+      }, 300);
+    });
+
+    // 写真
+    const photos = document.createElement('div');
+    photos.className = 'memo-photos';
+    for (const id of memo.photos || []) photos.appendChild(renderPhoto(memo, id));
+
+    const file = document.createElement('input');
+    file.type = 'file';
+    file.accept = 'image/*';
+    file.multiple = true;
+    file.hidden = true;
+
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'memo-photo-btn';
+    addBtn.textContent = '📷 写真';
+    addBtn.setAttribute('aria-label', 'このメモに写真を追加');
+    addBtn.addEventListener('pointerdown', () => { picking = true; });
+    addBtn.addEventListener('mousedown', (e) => e.preventDefault());
+    addBtn.addEventListener('click', () => {
+      picking = true;
+      file.click();
+      // 選ばずに閉じたときのために、しばらくしたら解除
+      setTimeout(() => { picking = false; }, 60000);
+    });
+
+    file.addEventListener('change', async () => {
+      picking = false;
+      const files = [...file.files];
+      file.value = '';
+      if (!files.length) return;
+      addBtn.disabled = true;
+      addBtn.textContent = '追加中…';
+      let failed = 0;
+      for (const f of files) {
+        try {
+          const blob = await shrinkImage(f);
+          const id = newId();
+          await putPhoto(id, blob);
+          memo.photos = [...(memo.photos || []), id];
+        } catch { failed++; }
       }
+      if (!memos.includes(memo)) memos.push(memo);
+      memo.updated = Date.now();
+      saveMemos();
+      renderMemos();
+      if (failed) alert(`${failed} 枚の写真を追加できませんでした。`);
     });
 
     const del = document.createElement('button');
@@ -1028,20 +1088,131 @@
     del.textContent = '削除';
     del.addEventListener('mousedown', (e) => e.preventDefault()); // 先に blur させない
     del.addEventListener('click', () => {
-      if (memo.text.trim() && !confirm('このメモを削除しますか？')) return;
-      memos = memos.filter(m => m.id !== memo.id);
-      saveMemos();
+      if (!isEmptyMemo(memo) && !confirm('このメモを削除しますか？')) return;
+      removeMemo(memo);
       renderMemos();
     });
 
-    foot.append(stamp, del);
-    li.append(ta, foot);
+    const tools = document.createElement('span');
+    tools.className = 'memo-tools';
+    tools.append(addBtn, del);
+    foot.append(stamp, tools);
+    li.append(ta, photos, file, foot);
     return li;
+  }
+
+  function renderPhoto(memo, id) {
+    const wrap = document.createElement('div');
+    wrap.className = 'memo-photo';
+    const img = document.createElement('img');
+    img.alt = 'メモの写真';
+    photoUrl(id).then(url => { if (url) img.src = url; else wrap.classList.add('missing'); });
+    img.addEventListener('click', () => { if (img.src) openViewer(img.src); });
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'memo-photo-del';
+    del.textContent = '×';
+    del.setAttribute('aria-label', '写真を削除');
+    del.addEventListener('click', () => {
+      if (!confirm('この写真を削除しますか？')) return;
+      memo.photos = (memo.photos || []).filter(p => p !== id);
+      deletePhoto(id);
+      memo.updated = Date.now();
+      saveMemos();
+      renderMemos();
+    });
+    wrap.append(img, del);
+    return wrap;
+  }
+
+  // ----- 写真の保存（IndexedDB。localStorage には大きすぎるので） -----
+
+  let picking = false; // 写真を選んでいる途中
+  const photoUrls = new Map(); // 写真 id → 表示用 URL
+  let photoDbPromise = null;
+
+  function photoDb() {
+    if (!photoDbPromise) {
+      photoDbPromise = new Promise((resolve, reject) => {
+        const req = indexedDB.open('todo-list-photos', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('photos');
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    return photoDbPromise;
+  }
+
+  async function photoTx(mode, fn) {
+    const db = await photoDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('photos', mode);
+      const req = fn(tx.objectStore('photos'));
+      tx.oncomplete = () => resolve(req && req.result);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  }
+
+  const putPhoto = (id, blob) => photoTx('readwrite', s => s.put(blob, id));
+
+  function deletePhoto(id) {
+    const url = photoUrls.get(id);
+    if (url) { URL.revokeObjectURL(url); photoUrls.delete(id); }
+    photoTx('readwrite', s => s.delete(id)).catch(() => { /* 無視 */ });
+  }
+
+  async function photoUrl(id) {
+    if (photoUrls.has(id)) return photoUrls.get(id);
+    try {
+      const blob = await photoTx('readonly', s => s.get(id));
+      if (!blob) return '';
+      const url = URL.createObjectURL(blob);
+      photoUrls.set(id, url);
+      return url;
+    } catch { return ''; }
+  }
+
+  // 容量を節約するため、長い辺を 1600px までに縮めて JPEG にする
+  function shrinkImage(file, max = 1600) {
+    return new Promise((resolve, reject) => {
+      const src = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(src);
+        const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(b => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/jpeg', 0.85);
+      };
+      img.onerror = () => { URL.revokeObjectURL(src); reject(new Error('load')); };
+      img.src = src;
+    });
+  }
+
+  // 写真を大きく表示（タップで閉じる）
+  function openViewer(src) {
+    const overlay = document.createElement('div');
+    overlay.className = 'photo-viewer';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-label', '写真（タップで閉じる）');
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = 'メモの写真';
+    overlay.appendChild(img);
+    const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    overlay.addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(overlay);
   }
 
   // 日付の切り替え（空のメモは先に片付ける）
   function setMemoDate(key) {
-    memos = memos.filter(m => m.text.trim());
+    memos = memos.filter(m => !isEmptyMemo(m));
     saveMemos();
     memoDate = key;
     renderMemos();
@@ -1050,11 +1221,114 @@
   $('next-memo-day').addEventListener('click', () => setMemoDate(addDays(memoDate, 1)));
   $('memo-today').addEventListener('click', () => setMemoDate(todayKey()));
 
+  // ----- メモのタブ（授業ごとなど） -----
+
+  const MEMO_CAT_KEY = 'todo-list.memocats';
+  const MEMO_CUR_KEY = 'todo-list.memocat';
+  const memoCatList = $('memo-cat-list');
+  const memoCatEdit = $('memo-cat-edit');
+
+  let memoCats = (() => {
+    try {
+      const data = JSON.parse(localStorage.getItem(MEMO_CAT_KEY));
+      return Array.isArray(data) ? data : [];
+    } catch { return []; }
+  })();
+  // 表示中のタブ（'' は「一般」）
+  let memoCat = (() => {
+    try {
+      const saved = localStorage.getItem(MEMO_CUR_KEY) || '';
+      return memoCats.some(c => c.id === saved) ? saved : '';
+    } catch { return ''; }
+  })();
+
+  // 消えたタブのメモは「一般」に入れる
+  function catOf(m) {
+    return m.cat && memoCats.some(c => c.id === m.cat) ? m.cat : '';
+  }
+
+  function saveMemoCats() {
+    try {
+      localStorage.setItem(MEMO_CAT_KEY, JSON.stringify(memoCats));
+      localStorage.setItem(MEMO_CUR_KEY, memoCat);
+    } catch { /* 無視 */ }
+  }
+
+  function renderMemoCats() {
+    memoCatList.textContent = '';
+    const tabs = [{ id: '', name: '一般' }, ...memoCats];
+    for (const c of tabs) {
+      const n = memos.filter(m => m.date === memoDate && catOf(m) === c.id && !isEmptyMemo(m)).length;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'memo-cat';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(c.id === memoCat));
+      b.textContent = c.name;
+      if (n) {
+        const badge = document.createElement('span');
+        badge.className = 'memo-cat-count';
+        badge.textContent = n;
+        badge.setAttribute('aria-label', `${n} 件`);
+        b.appendChild(badge);
+      }
+      b.addEventListener('click', () => setMemoCat(c.id));
+      memoCatList.appendChild(b);
+    }
+    memoCatEdit.hidden = memoCat === '';
+    const cur = memoCatList.querySelector('[aria-selected="true"]');
+    // 選んでいるタブが見えるように横スクロール（ページ自体は動かさない）
+    if (cur) {
+      const left = cur.offsetLeft - memoCatList.offsetLeft;
+      if (left < memoCatList.scrollLeft || left + cur.offsetWidth > memoCatList.scrollLeft + memoCatList.clientWidth) {
+        memoCatList.scrollLeft = left - 8;
+      }
+    }
+  }
+
+  function setMemoCat(id) {
+    memos = memos.filter(m => !isEmptyMemo(m));
+    saveMemos();
+    memoCat = id;
+    saveMemoCats();
+    renderMemos();
+  }
+
+  $('memo-cat-add').addEventListener('click', () => {
+    const name = (prompt('新しいタブの名前（例：数学、英語）') || '').trim().slice(0, 20);
+    if (!name) return;
+    const cat = { id: newId(), name };
+    memoCats.push(cat);
+    setMemoCat(cat.id);
+  });
+
+  memoCatEdit.addEventListener('click', () => {
+    const cat = memoCats.find(c => c.id === memoCat);
+    if (!cat) return;
+    const name = prompt(`タブの名前を変更します。\n空にして OK を押すと、このタブを削除します。`, cat.name);
+    if (name === null) return;
+    if (name.trim()) {
+      cat.name = name.trim().slice(0, 20);
+      saveMemoCats();
+      renderMemos();
+      return;
+    }
+    const count = memos.filter(m => m.cat === cat.id && !isEmptyMemo(m)).length;
+    const msg = count
+      ? `タブ「${cat.name}」を削除しますか？\n中のメモ ${count} 件は「一般」に移ります。`
+      : `タブ「${cat.name}」を削除しますか？`;
+    if (!confirm(msg)) return;
+    for (const m of memos) if (m.cat === cat.id) delete m.cat;
+    memoCats = memoCats.filter(c => c.id !== cat.id);
+    saveMemos();
+    setMemoCat('');
+  });
+
   $('memo-add').addEventListener('click', () => {
     // 空のメモがすでにあればそれを使う
-    let memo = memos.find(m => m.date === memoDate && !m.text.trim());
+    let memo = memos.find(m => m.date === memoDate && catOf(m) === memoCat && isEmptyMemo(m));
     if (!memo) {
-      memo = { id: newId(), date: memoDate, text: '', updated: Date.now() };
+      memo = { id: newId(), date: memoDate, cat: memoCat, text: '', updated: Date.now() };
       memos.push(memo);
     }
     memo.updated = Date.now();
