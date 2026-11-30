@@ -20,9 +20,6 @@
   const count = $('count');
   const clearBtn = $('clear-completed');
   const filterBtns = document.querySelectorAll('.filters button');
-  const dateChip = $('date-chip');
-  const dateChipLabel = $('date-chip-label');
-  const clearDateBtn = $('clear-date');
 
   // カレンダータブ（月表示）
   const calTitle = $('cal-title');
@@ -50,7 +47,6 @@
 
   let todos = load();
   let filter = 'all';
-  let listDate = null;  // タスク一覧の日付絞り込み（'YYYY-MM-DD' または null）
   let dayDate = todayKey(); // スケジュールタブで表示中の日付
   const now = new Date();
   let viewYear = now.getFullYear();
@@ -548,18 +544,13 @@
       .filter(t =>
         filter === 'active' ? !t.completed :
         filter === 'completed' ? t.completed : true)
-      .filter(t => !listDate || t.due === listDate)
       .sort(byDueAndTime);
 
     for (const todo of visible) {
       list.appendChild(renderItem(todo, today));
     }
 
-    dateChip.hidden = !listDate;
-    if (listDate) dateChipLabel.textContent = `${formatDate(listDate)} のタスク`;
-
     empty.hidden = visible.length > 0;
-    empty.textContent = listDate ? 'この日のタスクはありません' : 'タスクはありません';
 
     const remaining = todos.filter(t => !t.completed).length;
     count.textContent = `${remaining} 件の未完了タスク`;
@@ -712,11 +703,6 @@
     render();
   });
 
-  clearDateBtn.addEventListener('click', () => {
-    listDate = null;
-    renderList();
-  });
-
   function setCalMode(mode) {
     calMode = mode;
     try { localStorage.setItem(CAL_MODE_KEY, mode); } catch { /* 無視 */ }
@@ -744,12 +730,6 @@
   $('day-today').addEventListener('click', () => openDay(todayKey()));
   $('prev-day').addEventListener('click', () => openDay(addDays(dayDate, -1)));
   $('next-day').addEventListener('click', () => openDay(addDays(dayDate, 1)));
-  $('show-in-list').addEventListener('click', () => {
-    listDate = dayDate;
-    dueInput.value = dayDate;
-    renderList();
-    showTab('tasks');
-  });
 
   // 日表示の「現在時刻」の線を 1 分ごとに更新
   setInterval(() => { if (!dayPanel.hidden) renderDayView(); }, 60 * 1000);
