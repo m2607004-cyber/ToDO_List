@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ToDo リスト</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261130b">
 </head>
 <body>
   <main class="app">
@@ -48,6 +48,7 @@
         <h2 id="day-title" aria-live="polite"></h2>
         <button type="button" id="next-day" class="icon-btn" aria-label="次の日">›</button>
         <button type="button" id="day-today" class="push-right">今日</button>
+        <button type="button" id="show-in-list">一覧で見る</button>
       </div>
 
       <form id="day-form" class="todo-form day-form" autocomplete="off">
@@ -84,6 +85,10 @@
           <button type="button" data-filter="active">未完了</button>
           <button type="button" data-filter="completed">完了済み</button>
         </div>
+        <div id="date-chip" class="date-chip" hidden>
+          <span id="date-chip-label"></span>
+          <button type="button" id="clear-date" aria-label="日付の絞り込みを解除">×</button>
+        </div>
       </div>
 
       <ul id="todo-list" class="todo-list"></ul>
@@ -97,7 +102,7 @@
     </section>
   </main>
 
-  <script src="holidays.js"></script>
-  <script src="app.js"></script>
+  <script src="holidays.js?v=20261130b"></script>
+  <script src="app.js?v=20261130b"></script>
 </body>
 </html>
