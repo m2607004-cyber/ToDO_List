@@ -4,6 +4,7 @@
   --text: #1f2328;
   --muted: #6b7280;
   --border: #e5e7eb;
+  --line-soft: #eef0f3;
   --accent: #2563eb;
   --accent-soft: #e0e9fd;
   --danger: #dc2626;
@@ -21,6 +22,7 @@
     --text: #e6e8eb;
     --muted: #9aa3ad;
     --border: #2d333b;
+    --line-soft: #242a31;
     --accent: #4f8cff;
     --accent-soft: #1e2b44;
     --danger: #f87171;
@@ -472,7 +474,7 @@ button {
   padding: 8px 0;
   border-top: 1px solid var(--border);
 }
-.allday-label { flex-shrink: 0; width: 48px; font-size: 0.75rem; color: var(--muted); padding-top: 4px; }
+.allday-label { flex-shrink: 0; width: 60px; font-size: 0.75rem; color: var(--muted); padding-top: 4px; }
 .allday-list { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 
 .allday-item {
@@ -507,13 +509,30 @@ button {
   text-align: left;
 }
 .tl-slot:hover { background: var(--bg); }
+/* 10 分ごとの横線（30 分の線は少し濃く） */
+.tl-slot::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 64px;
+  right: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--tl-step) * 3 - 1px), var(--border) calc(var(--tl-step) * 3 - 1px) calc(var(--tl-step) * 3)),
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--tl-step) - 1px), var(--line-soft) calc(var(--tl-step) - 1px) var(--tl-step));
+}
 
 .tl-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  line-height: 1.2;
   display: block;
-  width: 48px;
+  width: 60px;
   padding: 2px 6px 0 0;
   text-align: right;
-  font-size: 0.75rem;
+  font-size: 1.125rem;
   color: var(--muted);
 }
 
@@ -521,7 +540,7 @@ button {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 56px;
+  left: 68px;
   right: 4px;
   pointer-events: none;
 }
@@ -586,6 +605,10 @@ button {
 }
 .delete-menu { flex-direction: column; align-items: stretch; width: 220px; }
 .popover-note { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.color-picker { box-sizing: border-box; width: 314px; }
+.event-detail { flex-basis: 100%; display: flex; flex-direction: column; gap: 2px; padding: 2px 2px 6px; border-bottom: 1px solid var(--border); }
+.event-detail-time { font-size: 0.8rem; color: var(--muted); }
+.event-detail-text { font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
 .danger-btn { color: var(--danger); }
 .swatch {
   width: 30px;
@@ -602,7 +625,7 @@ button {
 
 .tl-now {
   position: absolute;
-  left: 52px;
+  left: 64px;
   right: 0;
   height: 2px;
   background: var(--danger);

@@ -15,7 +15,7 @@
   const CAL_MODE_KEY = 'todo-list.calmode';
   const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
   const MAX_TITLES_IN_CELL = 2;
-  const HOUR_PX = 48;          // 日表示の 1 時間あたりの高さ
+  const HOUR_PX = 120;     // 日表示の 1 時間あたりの高さ
   const DEFAULT_MINUTES = 60;  // 終了時刻なしの予定の表示上の長さ
 
   const $ = (id) => document.getElementById(id);
@@ -529,6 +529,7 @@
     // タイムライン
     tlGrid.textContent = '';
     tlGrid.style.height = `${24 * HOUR_PX}px`;
+    tlGrid.style.setProperty("--tl-step", `${HOUR_PX / 6}px`); // 10 分ごとの横線の間隔
 
     for (let h = 0; h < 24; h++) {
       const slot = document.createElement('button');
@@ -570,7 +571,7 @@
   function eventRange(t) {
     const start = toMinutes(t.start);
     const end = t.end ? toMinutes(t.end) : Math.min(start + DEFAULT_MINUTES, 24 * 60);
-    return { start, end: Math.max(end, start + 15) };
+    return { start, end: Math.max(end, start + 10) }; // 最短でも 10 分（横線 1 マス）で表示
   }
 
   // 重なる予定を横に並べるための列割り当て
@@ -608,10 +609,10 @@
     const el = document.createElement('div');
     el.className = 'tl-event';
     el.style.top = `${start / 60 * HOUR_PX}px`;
-    el.style.height = `${Math.max((end - start) / 60 * HOUR_PX - 2, 20)}px`;
+    el.style.height = `${Math.max((end - start) / 60 * HOUR_PX - 2, 16)}px`;
     el.style.left = `calc(${col / cols * 100}% + 2px)`;
     el.style.width = `calc(${100 / cols}% - 4px)`;
-    if (end - start < 45) el.classList.add('short');
+    if (end - start < 25) el.classList.add('short');
 
     const body = document.createElement('div');
     body.className = 'tl-event-body';
@@ -627,10 +628,10 @@
 
     if (todo.color) el.dataset.color = todo.color;
 
-    // 予定をタップすると背景色を選べる
+    // 予定をタップすると全文が見られ、背景色も選べる
     body.tabIndex = 0;
     body.setAttribute('role', 'button');
-    body.setAttribute('aria-label', `「${todo.text}」の色を変更`);
+    body.setAttribute('aria-label', `「${todo.text}」の詳細と色`);
     body.addEventListener('click', (e) => { e.stopPropagation(); openColorPicker(todo, el); });
     body.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openColorPicker(todo, el); }
@@ -713,7 +714,19 @@
     const picker = document.createElement('div');
     picker.className = 'popover color-picker';
     picker.setAttribute('role', 'dialog');
-    picker.setAttribute('aria-label', `「${todo.text}」の色`);
+    picker.setAttribute('aria-label', `「${todo.text}」の詳細と色`);
+
+    // 予定の全文（横に並んで切れていても、ここで全部読める）
+    const detail = document.createElement('div');
+    detail.className = 'event-detail';
+    const dTime = document.createElement('span');
+    dTime.className = 'event-detail-time';
+    dTime.textContent = formatRange(todo) + (todo.repeat ? `　↻ ${repeatLabel(todo)}` : '');
+    const dText = document.createElement('span');
+    dText.className = 'event-detail-text';
+    dText.textContent = todo.text;
+    detail.append(dTime, dText);
+    picker.appendChild(detail);
 
     for (const c of EVENT_COLORS) {
       const sw = document.createElement('button');
