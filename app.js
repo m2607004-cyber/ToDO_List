@@ -532,23 +532,16 @@
     tlGrid.style.setProperty("--tl-step", `${HOUR_PX / 6}px`); // 10 分ごとの横線の間隔
 
     for (let h = 0; h < 24; h++) {
-      const slot = document.createElement('button');
-      slot.type = 'button';
+      const slot = document.createElement('div');
       slot.className = 'tl-slot';
       slot.style.top = `${h * HOUR_PX}px`;
       slot.style.height = `${HOUR_PX}px`;
-      slot.setAttribute('aria-label', `${h}時から予定を追加`);
 
       const label = document.createElement('span');
       label.className = 'tl-label';
       label.textContent = `${h}:00`;
       slot.appendChild(label);
 
-      slot.addEventListener('click', () => {
-        dayStart.value = `${pad2(h)}:00`;
-        dayEnd.value = h < 23 ? `${pad2(h + 1)}:00` : '23:59';
-        setDayFormOpen(true);
-      });
       tlGrid.appendChild(slot);
     }
 

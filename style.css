@@ -508,7 +508,6 @@ button {
   border-radius: 0;
   text-align: left;
 }
-.tl-slot:hover { background: var(--bg); }
 /* 10 分ごとの横線（30 分の線は少し濃く） */
 .tl-slot::after {
   content: "";
