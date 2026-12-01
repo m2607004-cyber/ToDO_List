@@ -1254,6 +1254,21 @@
     return m.cat && memoCats.some(c => c.id === m.cat) ? m.cat : '';
   }
 
+  // その日に出すタブ：その日に作ったタブと、その日にメモがあるタブだけ
+  // （タブは日にちごと。別の日に空のタブが残らないようにする）
+  function catsForDate(date) {
+    return memoCats.filter(c => c.date === date
+      || memos.some(m => m.date === date && m.cat === c.id && !isEmptyMemo(m)));
+  }
+
+  // 表示中のタブがその日にないときは「メモ」に戻す
+  function fixMemoCat() {
+    if (memoCat && !catsForDate(memoDate).some(c => c.id === memoCat)) {
+      memoCat = '';
+      saveMemoCats();
+    }
+  }
+
   function saveMemoCats() {
     try {
       localStorage.setItem(MEMO_CAT_KEY, JSON.stringify(memoCats));
@@ -1263,7 +1278,8 @@
 
   function renderMemoCats() {
     memoCatList.textContent = '';
-    const tabs = [{ id: '', name: 'メモ' }, ...memoCats];
+    fixMemoCat();
+    const tabs = [{ id: '', name: 'メモ' }, ...catsForDate(memoDate)];
     for (const c of tabs) {
       const n = memos.filter(m => m.date === memoDate && catOf(m) === c.id && !isEmptyMemo(m)).length;
       const b = document.createElement('button');
@@ -1305,7 +1321,7 @@
   $('memo-cat-add').addEventListener('click', () => {
     const name = (prompt('新しいタブの名前（例：数学、英語）') || '').trim().slice(0, 20);
     if (!name) return;
-    const cat = { id: newId(), name };
+    const cat = { id: newId(), name, date: memoDate };
     memoCats.push(cat);
     setMemoCat(cat.id);
   });
@@ -1320,17 +1336,24 @@
     renderMemos();
   });
 
-  // 削除ボタン：タブを消す（中のメモは「メモ」に移す）
+  // 削除ボタン：この日のタブを消す（この日の中のメモは「メモ」に移す）
   memoCatDel.addEventListener('click', () => {
     const cat = memoCats.find(c => c.id === memoCat);
     if (!cat) return;
-    const count = memos.filter(m => m.cat === cat.id && !isEmptyMemo(m)).length;
+    const count = memos.filter(m => m.date === memoDate && m.cat === cat.id && !isEmptyMemo(m)).length;
     const msg = count
       ? `タブ「${cat.name}」を削除しますか？\n中のメモ ${count} 件は「メモ」に移ります。`
       : `タブ「${cat.name}」を削除しますか？`;
     if (!confirm(msg)) return;
-    for (const m of memos) if (m.cat === cat.id) delete m.cat;
-    memoCats = memoCats.filter(c => c.id !== cat.id);
+    memos = memos.filter(m => !isEmptyMemo(m));
+    for (const m of memos) if (m.date === memoDate && m.cat === cat.id) delete m.cat;
+    // ほかの日にまだメモが残っているタブは、その日のために残しておく
+    if (memos.some(m => m.cat === cat.id)) {
+      if (cat.date === memoDate) delete cat.date;
+    } else {
+      memoCats = memoCats.filter(c => c.id !== cat.id);
+    }
+    saveMemoCats();
     saveMemos();
     setMemoCat('');
   });
