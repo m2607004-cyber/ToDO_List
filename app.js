@@ -1587,4 +1587,33 @@
   render();
   renderMemos();
   showTab(initialTab);
+
+  // ----- 新しい版の確認（スマホのキャッシュ対策） -----
+  // 開いたときと、アプリに戻ってきたときに、公開中の index.html のバージョン番号を見て、
+  // 今のものより新しければ読み込み直す。データは localStorage にあるので消えない。
+  (function checkForUpdate() {
+    if (location.protocol === 'file:') return;
+    const script = document.querySelector('script[src*="app.js?v="]');
+    const current = script && (script.getAttribute('src').match(/[?&]v=(\w+)/) || [])[1];
+    if (!current) return;
+    const check = () => {
+      fetch('index.html', { cache: 'no-store' })
+        .then(r => (r.ok ? r.text() : ''))
+        .then(html => {
+          const latest = (html.match(/app\.js\?v=(\w+)/) || [])[1];
+          if (!latest || latest === current) return;
+          try {
+            // 同じ版への読み込み直しは 1 回だけ（くり返し読み込むのを防ぐ）
+            if (sessionStorage.getItem('todo-list.reloaded') === latest) return;
+            sessionStorage.setItem('todo-list.reloaded', latest);
+          } catch { /* 無視 */ }
+          location.replace(`${location.pathname}?v=${latest}`);
+        })
+        .catch(() => { /* オフラインなどは無視 */ });
+    };
+    check();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') check();
+    });
+  })();
 })();
